@@ -12,13 +12,9 @@
 
 ## 화면
 
-| 로그인 전 (잠금) | 본인 계정 | 테스터 계정 |
-|---|---|---|
-| ![잠금](evidence/test/screens/03-로그인없이-잠금화면.png) | ![A](evidence/test/screens/01-A-로그인후.png) | ![B](evidence/test/screens/02-B-로그인후.png) |
-| **로그인된 기기 · 보안 기록** | **메모 쓰기** | **마지막 패스키 삭제 막힘** |
-| ![기기](evidence/test/screens/09-기기목록-보안기록.png) | ![메모](evidence/test/screens/11-메모-쓰기.png) | ![막힘](evidence/test/screens/07-마지막패스키-삭제막힘.png) |
-| **한 번 더 확인 뒤 연장** | **지원 현황 보드** | **휴대폰 폭 (375px)** |
-| ![재확인](evidence/test/screens/13-한번더확인-연장.png) | ![보드](evidence/test/screens/14-지원현황-보드.png) | ![휴대폰](evidence/test/screens/16-폭-375-휴대폰.png) |
+<p align="center"><img src="public/images/work-passkey.jpg" width="760" alt="비공개 영역 화면: 노트북과 휴대폰"></p>
+
+나머지 화면(잠금, 두 계정, 등록 취소, 패스키 삭제 막힘 등)은 [evidence/test/screens](evidence/test/screens)에 있어요.
 
 흐름도: [docs/flow.svg](docs/flow.svg) · 제출 문서: [설명서](docs/설명서.md) · [짧은 확인 방법](docs/짧은_확인방법.md) · [AI와 내 판단](docs/AI와_내판단.md)
 

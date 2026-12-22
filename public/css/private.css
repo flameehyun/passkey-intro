@@ -111,6 +111,9 @@ h2 { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
 }
 .note svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 3px; color: var(--accent); }
 .note.warn { border-color: rgba(251, 191, 36, .45); }
+.note.inapp { border-color: rgba(251, 191, 36, .55); }
+.note.inapp svg { color: #fbbf24; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .note.warn svg { color: var(--warn); }
 
 /* 입력 칸 (표시 이름, 패스키 이름만. 비밀번호 칸은 없음) */

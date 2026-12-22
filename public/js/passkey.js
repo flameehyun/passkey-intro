@@ -146,8 +146,11 @@
      * 다른 로그인 버튼을 누르면 라이브러리가 이 대기 요청을 자동으로 취소한다.
      */
     autofillSupported: function () { return W && W.browserSupportsWebAuthnAutofill ? W.browserSupportsWebAuthnAutofill() : Promise.resolve(false); },
-    loginAutofill: async function () {
+    // stillWanted(): 자동완성을 정말 시작해도 되는지. 그 사이 "패스키로 열기"를 눌렀다면 시작하지 않는다
+    // (자동완성이 늦게 시작하면 먼저 시작한 로그인 창을 끊어 "취소"가 뜨기 때문)
+    loginAutofill: async function (stillWanted) {
       var optionsJSON = await call('POST', '/api/login/options');
+      if (stillWanted && !stillWanted()) { var skip = new Error('skipped'); skip.code = 'cancelled'; throw skip; }
       var response;
       try { response = await W.startAuthentication({ optionsJSON: optionsJSON, useBrowserAutofill: true }); }
       catch (e) { throw authenticatorError(e); }

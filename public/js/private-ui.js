@@ -38,6 +38,24 @@
       '<div class="gate-body">' + inner + '</div></section>';
   }
 
+  /* 앱 안 브라우저(카카오톡·인스타그램·네이버 앱 등)는 기기의 패스키를 불러오지 못해 바로 "취소"가 된다.
+     그런 곳에서 열면 Safari·Chrome으로 여는 길을 먼저 보여 준다. */
+  var UA = navigator.userAgent || '';
+  var IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeApp|; wv\)/i.test(UA);
+  var IS_KAKAO = /KAKAOTALK/i.test(UA);
+  var IS_ANDROID = /Android/i.test(UA);
+  function inAppBox() {
+    if (!IN_APP) return '';
+    var here = location.href;
+    var open = IS_KAKAO ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(here)
+      : IS_ANDROID ? 'intent://' + here.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end' : '';
+    var how = IS_ANDROID ? '오른쪽 위 메뉴(⋮)에서 "다른 브라우저로 열기"' : '아래 공유 버튼(↑)에서 "Safari로 열기"';
+    return '<div class="note inapp">' + ICON.alert + '<span><strong>앱 안의 브라우저에서는 패스키가 열리지 않아요.</strong> ' +
+      (IS_ANDROID ? 'Chrome' : 'Safari') + '에서 열어 주세요. 버튼이 안 되면 ' + how + '를 눌러 주세요.</span></div>' +
+      '<div class="actions">' + (open ? '<a class="btn btn-primary" href="' + esc(open) + '">' + (IS_ANDROID ? 'Chrome' : 'Safari') + '에서 열기</a>' : '') +
+      '<button class="btn btn-ghost" type="button" data-act="copy-link">주소 복사</button></div>';
+  }
+
   /* 1. 잠금 화면: 로그인 전에는 비공개 항목의 제목조차 없음 */
   function renderLocked(opts) {
     opts = opts || {};
@@ -49,7 +67,8 @@
       '<div><p class="kicker">// LOCKED</p><h1>비공개 영역</h1></div>' +
       '<p>본인만 볼 수 있는 공간이에요. <strong>등록한 패스키로 인증해야</strong> 내용이 열려요.</p>' +
       (opts.notice ? '<div class="note">' + ICON.info + '<span>' + esc(opts.notice) + '</span></div>' : '') +
-      '<div class="actions"><button class="btn btn-primary" type="button" data-act="login">' + ICON.key + '패스키로 열기</button></div>' +
+      inAppBox() +
+      '<div class="actions"><button class="btn ' + (IN_APP ? 'btn-ghost' : 'btn-primary') + '" type="button" data-act="login">' + ICON.key + '패스키로 열기</button></div>' +
       '<div class="field autofill" hidden><label for="pk-user">또는 저장된 패스키 고르기</label>' +
       '<input id="pk-user" name="username" autocomplete="username webauthn" placeholder="이 칸을 누르면 저장된 패스키가 떠요">' +
       '<span class="hint">비밀번호 칸이 아니에요. 아무것도 입력하지 않아도 돼요.</span></div>' +
@@ -60,12 +79,13 @@
   }
 
   // 잠금 화면에 있는 동안만 자동완성 로그인을 기다린다
+  var loginBusy = false; // "패스키로 열기"로 시작한 로그인이 진행 중인지
   function startAutofill() {
     api.autofillSupported().then(function (ok) {
       var box = app.querySelector('.autofill');
-      if (!ok || !box) return;
+      if (!ok || !box || loginBusy) return;
       box.hidden = false;
-      api.loginAutofill().then(function (user) {
+      api.loginAutofill(function () { return !loginBusy && !!app.querySelector('.autofill'); }).then(function (user) {
         say(user.name + ' 님으로 열었어요');
         renderUnlocked(user);
       }).catch(function (e) {
@@ -131,6 +151,7 @@
       '<div><p class="kicker">// ' + esc(code.toUpperCase()) + '</p><h1>' + esc(r[1]) + '</h1></div>' +
       '<p>' + esc(r[2]) + '</p>' +
       (extra ? '<p class="muted" style="font-size:.85rem">' + esc(extra) + '</p>' : '') +
+      (code === 'cancelled' || code === 'unsupported' ? inAppBox() : '') +
       '<div class="actions">' +
       (code === 'unsupported' ? '' : '<button class="btn btn-primary" type="button" data-act="' + (kind === 'signup' ? 'signup' : 'login') + '">다시 시도</button>') +
       '<button class="btn btn-ghost" type="button" data-act="locked">처음으로</button></div>');
@@ -508,13 +529,14 @@
   /* 동작 */
   async function doLogin() {
     if (!api.supported()) return renderResult('unsupported');
+    loginBusy = true;
     try {
       var user = await api.login(function (s) { renderPending('login', s); });
       say(user.name + ' 님으로 열었어요');
       renderUnlocked(user);
     } catch (e) {
       renderResult(e.code, 'login', e.deviceCleaned ? '이 브라우저의 비밀번호 관리자에도 이 패스키는 이제 없다고 알렸어요. 지원하는 기기라면 다음부터 목록에 나오지 않아요.' : '');
-    }
+    } finally { loginBusy = false; }
   }
 
   async function doSignup(form) {
@@ -533,6 +555,11 @@
     if (act === 'login') doLogin();
     else if (act === 'signup') api.registrationOpen() ? renderSignup() : renderResult('registration_closed');
     else if (act === 'locked') renderLocked();
+    else if (act === 'copy-link') {
+      var url = location.origin + '/private';
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { b.textContent = '복사했어요'; say('주소를 복사했어요'); })
+        .catch(function () { window.prompt('이 주소를 복사해 Safari·Chrome에 붙여 넣어 주세요', url); });
+    }
     else if (act === 'logout') api.logout().then(function () { renderLocked({ notice: '로그아웃했어요. 서버의 세션도 지웠어요.' }); });
     else if (act === 'add') askAdd();
     else if (act === 'delete') askDelete(b.dataset.id, b.dataset.name);

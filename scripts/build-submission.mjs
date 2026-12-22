@@ -93,6 +93,7 @@ const shots = [
   ['p05-페이지소스.png', '로그인 없이 받은 /private 페이지 소스 전체', `C18 · ${facts.source.bytes}바이트, 비공개 항목 제목 ${facts.source.found.length}건`],
   ['p06-소스저장소.png', '소스 URL을 로그인 없이 새 창에서 연 화면 (Public 저장소)', `C02·C03 · 상태 ${facts.source_url.status}`],
   ['p07-휴대폰-잠금화면.png', '휴대폰 폭(390px)에서 본 잠금 화면', '화면 폭에 맞춰 배치가 바뀜'],
+  ['p08-아이폰-본인로그인.png', '실제 기기: 아이폰 Safari에서 Face ID(iCloud 키체인 패스키)로 실제 주소의 "본인" 계정에 들어간 화면', 'C26 · 실제 기기 등록·로그인 (본인이 직접 찍음)'],
 ];
 const evShots = readdirSync('evidence/test/screens').filter((f) => f.endsWith('.png'));
 const evCaption = {
@@ -175,7 +176,7 @@ ${criteria.map(([c, t, w]) => `<tr><td><b>${c}</b></td><td>${t}</td><td>${w}</td
 
 <section class="part"><h2>2. 실제 주소 확인 사진</h2>
 <p class="small">실제 결과물 주소(${PROD})를 매번 새 브라우저 창(쿠키 없음, 시크릿 창과 같음)으로 열어 찍었습니다. 읽기만 했고 가입·로그인은 하지 않았습니다. 찍는 스크립트: <code>scripts/submission-shots.mjs</code></p>
-${shots.map(([f, cap, meta], i) => `<div class="shot"><img src="img/${f}"><div class="cap"><b>사진 ${i + 1}.</b> ${cap}</div><div class="meta">${esc(meta)}</div></div>`).join('\n')}
+${shots.map(([f, cap, meta], i) => `<div class="shot"><img src="img/${f}"${f.startsWith('p08') ? ' style="max-width:80mm"' : ''}><div class="cap"><b>사진 ${i + 1}.</b> ${cap}</div><div class="meta">${esc(meta)}</div></div>`).join('\n')}
 </section>
 
 <section class="part"><h2>3. 인증 구현 설명서</h2>

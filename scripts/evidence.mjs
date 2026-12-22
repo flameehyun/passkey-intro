@@ -99,6 +99,11 @@ async function signupUI(p, displayName, keyName) {
 
 /** 브라우저 안에서 로그인 의식을 직접 돌리고, 검증 요청 본문을 돌려준다 */
 async function loginInPage(p) {
+  // 잠금 화면의 자동완성 로그인은 조금 늦게 시작해, 그보다 먼저 시작한 로그인을 끊는다. 자동완성이 뜬 뒤에 시작한다.
+  if (/\/private$/.test(p.page.url())) {
+    await p.page.waitForFunction(() => { const b = document.querySelector('.autofill'); return !b || !b.hidden; }, null, { timeout: 3000 }).catch(() => {});
+    await p.page.waitForTimeout(200);
+  }
   return p.page.evaluate(async () => {
     const W = window.SimpleWebAuthnBrowser;
     const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
