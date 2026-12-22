@@ -12,6 +12,7 @@ function showPage(n, focus) {
   document.getElementById('page-1').hidden = n !== '1';
   document.getElementById('page-1-wide').hidden = n !== '1';
   document.getElementById('page-2').hidden = n !== '2';
+  document.body.classList.toggle('on-page-2', n === '2');
   document.querySelectorAll('.dot').forEach(function (d) {
     if (d.dataset.page === n) d.setAttribute('aria-current', 'page');
     else d.removeAttribute('aria-current');

@@ -290,7 +290,9 @@
 
     /* 페이지 점 */
     .pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-    .pager-bottom { justify-content: center; margin-top: 6px; }
+    .pager-bottom { justify-content: center; margin-top: 10px; gap: 14px; }
+    /* 지금 쪽에서 갈 수 없는 쪽 버튼은 자리만 남기고 숨긴다 (가운데 점이 흔들리지 않게) */
+    body:not(.on-page-2) .pg-prev, body.on-page-2 .pg-next { visibility: hidden; }
     .dot {
       width: 12px; height: 12px; padding: 0; border-radius: 50%;
       border: 2px solid var(--accent); background: var(--card); cursor: pointer;
@@ -301,6 +303,30 @@
     .page { display: grid; gap: 14px; }
     .page[hidden] { display: none; }
     .page-wide { grid-column: 1 / -1; }
+    .essay-cta {
+      margin-top: 8px; min-height: 84px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding: 16px 20px; border: 1px dashed var(--line); border-radius: 16px; background: var(--accent-soft);
+    }
+    .essay-cta p { display: grid; gap: 2px; margin: 0; }
+    .essay-cta strong { font-size: .95rem; color: var(--ink); }
+    .essay-cta span { font-size: .82rem; color: var(--muted); }
+    .cta-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; font-size: .88rem; text-decoration: none; }
+    .cta-btn:hover { background: var(--accent-ink); }
+
+    /* 왼쪽 프로필과 오른쪽 칸의 아래 끝을 맞춘다 (화면 폭마다 글 높이가 달라져서 높이를 늘려 맞춤) */
+    @media (min-width: 861px) {
+      .left { position: static; align-self: stretch; display: flex; flex-direction: column; }
+      .left > .intro { flex: 1; }
+      .right { align-self: stretch; display: flex; flex-direction: column; }
+      .right > .page:not([hidden]) { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+      .right > .page > section { flex: 1; display: flex; flex-direction: column; }
+      /* 1쪽: 강점 카드 세 장이 남는 높이를 나눠 가져 마지막 카드 아래 끝이 프로필과 맞음 */
+      #page-1 > section > .cards { flex: 1; display: flex; flex-direction: column; }
+      #page-1 > section > .cards > * { flex: 1 1 auto; }
+      /* 자기소개서 쪽: 돌아가기 버튼이 프로필 카드 아래 끝선에 놓임 */
+      /* 자기소개서 쪽: 남는 높이는 아래 PDF 안내 칸이 차지해 프로필 카드와 아래 끝이 맞음 */
+      #page-2 .essay-cta { flex: 1; }
+    }
     .next-page {
       justify-self: end;
       background: none; border: 1px solid var(--line); border-radius: 999px;
@@ -702,8 +728,12 @@
             </div>
           </article>
         </div>
+        <!-- 남는 높이는 쓸모 있는 안내로 채운다: 프로필 카드와 아래 끝이 맞음 -->
+        <aside class="essay-cta" aria-label="자기소개서 PDF">
+          <p><strong>이력서와 자기소개서를 한 파일로</strong><span>A4 3쪽 PDF · 이력서 1쪽 + 자기소개서 2쪽</span></p>
+          <a class="cta-btn" href="/resume?essay=1">PDF로 보기 <span aria-hidden="true">→</span></a>
+        </aside>
         </section>
-        <button class="next-page" type="button" data-page="1"><span aria-hidden="true">←</span> 소개로 돌아가기</button>
       </div>
     </div>
 
@@ -717,6 +747,28 @@
           <p class="hint">'자료 보기'를 누르면 파일 목록이 펼쳐지고, 파일을 누르면 새 창에서 열립니다.</p>
         </div>
         <div class="works">
+          <article class="work">
+            <img class="shot" src="images/work-passkey.jpg" alt="이 사이트의 비공개 영역 화면: 노트북 화면(메모·패스키·지원 현황 보드)과 휴대폰 화면" width="1200" height="780" loading="lazy">
+            <span class="tool">2026.12 업데이트 · 부트캠프 과제 · Cloudflare Workers · WebAuthn</span>
+            <h3 class="work-title"><span>패스키로 잠근 자기소개 페이지 (지금 보고 계신 사이트)</span><span class="year">2026</span></h3>
+            <div class="role-row">
+            <div class="role"><b>개인</b><span class="bar" aria-hidden="true"></span>
+              <ul>
+                <li>비밀번호 없이 패스키로만 열리는 본인 전용 영역</li>
+                <li>중요한 작업 전 한 번 더 확인, 자리 비움 자동 잠금, 로그인된 기기 관리</li>
+                <li>계정 간 차단·챌린지 재사용 거절을 자동 검증 146건으로 확인</li>
+                <li>이력서 PDF(자기소개서 포함 선택)·공유 미리보기</li>
+              </ul>
+            </div>
+            <button class="files-toggle" type="button" aria-expanded="false" aria-controls="files-passkey">자료 보기 (4) <span class="chev-s" aria-hidden="true">▾</span></button>
+            </div>
+            <ul class="files" id="files-passkey" hidden>
+              <li><span class="kind">CODE</span><a href="https://github.com/flameehyun/passkey-intro" target="_blank" rel="noopener noreferrer">GitHub 저장소<span class="sr-only"> (새 창)</span></a></li>
+              <li><span class="kind">DOC</span><a href="https://github.com/flameehyun/passkey-intro/blob/main/docs/%EC%84%A4%EB%AA%85%EC%84%9C.md" target="_blank" rel="noopener noreferrer">설명서<span class="sr-only"> (새 창)</span></a></li>
+              <li><span class="kind">LOG</span><a href="https://github.com/flameehyun/passkey-intro/blob/main/evidence/test/%EA%B2%80%EC%A6%9D%EA%B8%B0%EB%A1%9D.md" target="_blank" rel="noopener noreferrer">검증 기록<span class="sr-only"> (새 창)</span></a></li>
+              <li><span class="kind">WEB</span><a href="/private">비공개 영역 (잠금 화면)</a></li>
+            </ul>
+          </article>
           <article class="work">
             <img class="shot" src="images/work-kpass.jpg" alt="리디자인한 K-패스 앱 화면 3개: 홈, 카드 정보, 이용내역" width="1200" height="780" loading="lazy">
             <span class="tool">Figma · 전공심화 졸업 프로젝트</span>
@@ -764,11 +816,12 @@
         </div>
       </section>
 
-        <button class="next-page" type="button" data-page="2">자기소개서 보기 <span aria-hidden="true">→</span></button>
     </div>
       <nav class="pager pager-bottom page-wide" aria-label="페이지 이동">
+        <button class="next-page pg-prev" type="button" data-page="1"><span aria-hidden="true">←</span> 소개</button>
         <button class="dot" type="button" data-page="1" aria-label="1페이지: 소개와 포트폴리오" aria-current="page"></button>
         <button class="dot" type="button" data-page="2" aria-label="2페이지: 자기소개서"></button>
+        <button class="next-page pg-next" type="button" data-page="2">자기소개서 <span aria-hidden="true">→</span></button>
       </nav>
   </main>
 
