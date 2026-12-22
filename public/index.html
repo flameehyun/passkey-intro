@@ -306,7 +306,8 @@
 
     /* 왼쪽 프로필과 오른쪽 칸의 아래 끝을 맞춘다 (화면 폭마다 글 높이가 달라져서 높이를 늘려 맞춤) */
     @media (min-width: 861px) {
-      .left { position: static; align-self: stretch; display: flex; flex-direction: column; }
+      /* 왼쪽 카드는 제 높이 그대로. 오른쪽과 차이가 작을 때만 home.js가 늘려 끝선을 맞춤 (많이 펼치면 늘리지 않고 따라옴) */
+      .left { align-self: start; display: flex; flex-direction: column; }
       .left > .intro { flex: 1; }
       .right { align-self: stretch; display: flex; flex-direction: column; }
       .right > .page:not([hidden]) { flex: 1; display: flex; flex-direction: column; gap: 14px; }
