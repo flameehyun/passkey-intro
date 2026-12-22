@@ -7,6 +7,7 @@ import {
   fail, cleanName, challengeFromResponse, randomB64url, isoNow,
   storageLabel, toBuffer, fromBuffer,
 } from '../lib/util';
+import { deviceLabel, logEvent, recordEvent } from '../lib/activity';
 
 /**
  * 등록 흐름 (카드 2)
@@ -100,6 +101,7 @@ register.post('/verify', async (c) => {
       requireUserVerification: true,
     });
   } catch {
+    if (row.user_id) await logEvent(env.DB, { userId: row.user_id, kind: 'add_passkey', ok: false, reason: 'verification_failed', label: row.label, device: deviceLabel(c.req.header('User-Agent')) });
     return fail(c, 400, 'verification_failed');
   }
   if (!verification.verified || !verification.registrationInfo) return fail(c, 400, 'verification_failed');
@@ -130,6 +132,10 @@ register.post('/verify', async (c) => {
       JSON.stringify(credential.transports ?? []), aaguid, credentialDeviceType,
       credentialBackedUp ? 1 : 0, label, t,
     ));
+  stmts.push(...recordEvent(env.DB, {
+    userId, kind: row.user_id ? 'add_passkey' : 'register', ok: true,
+    credentialId: credential.id, label, device: deviceLabel(c.req.header('User-Agent')),
+  }));
   await env.DB.batch(stmts);
 
   if (!row.user_id) await createSession(c, userId, credential.id);

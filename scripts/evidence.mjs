@@ -23,7 +23,7 @@ const PROD = 'https://passkey-intro.flameehyun.workers.dev';
 const T = TARGETS[TARGET];
 if (!T) throw new Error('대상은 local 또는 test 만 됩니다');
 const BASE = T.base;
-const OUT = `evidence/${TARGET}`;
+const OUT = process.env.EVIDENCE_OUT || `evidence/${TARGET}`; // CI에서는 evidence/ci 로 따로 남김
 mkdirSync(`${OUT}/screens`, { recursive: true });
 process.env.WRANGLER_HIDE_BANNER = 'true';
 
@@ -305,6 +305,68 @@ await A2.page.goto(`${BASE}/private`);
 await A2.page.getByText('패스키가 하나뿐이에요').waitFor();
 await shot(A2.page, '06-A-패스키1개-경고');
 check('패스키가 하나 남으면 화면에 경고가 보임 (C46)', true, 'screens/06-A-패스키1개-경고.png');
+md();
+
+// ── 업그레이드: 로그인된 기기·보안 기록·이름 바꾸기 ─────
+md('## 업그레이드: 로그인된 기기 관리·보안 기록·패스키 이름 바꾸기');
+const sidA2 = await sidOf(ctxA);
+// B의 패스키를 다른 브라우저 두 곳에 복사해 B 세션을 더 연다 (B의 휴대폰·태블릿 역할)
+// 서명 횟수가 서버 기록보다 작은 복사본은 "복제된 키"로 거절되므로, 가장 최근에 쓴 인증기에서 복사한다
+let lastB = B1;
+async function extraSession(name) {
+  const { credentials: bCreds } = await lastB.cdp.send('WebAuthn.getCredentials', { authenticatorId: lastB.authenticatorId });
+  const ctx = await browser.newContext();
+  const p = await newPage(ctx, name);
+  await p.cdp.send('WebAuthn.addCredential', { authenticatorId: p.authenticatorId, credential: bCreds[0] });
+  await p.page.goto(`${BASE}/private`);
+  const r = await loginInPage(p);
+  if (r.first.status !== 200) throw new Error(name + ' 로그인 실패: ' + JSON.stringify(r.first.data));
+  lastB = p;
+  return sidOf(ctx);
+}
+const sidB2 = await extraSession('B-태블릿');
+const sessB = (await req('B의 로그인된 기기 목록', 'GET', '/api/sessions', { sid: sidB, expect: 200 })).data.sessions;
+const b2 = sessB.find((x) => !x.current);
+check('로그인된 기기가 기기 이름·쓴 패스키와 함께 보이고, 지금 기기가 표시됨', sessB.length >= 2 && sessB.filter((x) => x.current).length === 1,
+  sessB.map((x) => `${x.device} / ${x.passkey}${x.current ? ' (지금 이 기기)' : ''}`).join(' · '));
+await req('A 세션으로 B의 기기 세션을 끝내려 함 → 없는 것과 똑같이 거절', 'DELETE', `/api/sessions/${b2.id}`, { sid: sidA2, expect: 404 });
+await req('그 B 기기 세션은 그대로 열려 있음', 'GET', '/api/private/items', { sid: sidB2, expect: 200 });
+await req('B가 자기 다른 기기 하나를 로그아웃', 'DELETE', `/api/sessions/${b2.id}`, { sid: sidB, expect: 200 });
+await req('로그아웃된 그 기기의 쿠키로 요청 → 거절', 'GET', '/api/private/items', { sid: sidB2, expect: 401 });
+const curB = (await req('B의 기기 목록 다시', 'GET', '/api/sessions', { sid: sidB, expect: 200 })).data.sessions.find((x) => x.current);
+await req('지금 기기는 이 기능으로 못 끊음 (로그아웃 버튼 사용)', 'DELETE', `/api/sessions/${curB.id}`, { sid: sidB, expect: 409 });
+const sidB3 = await extraSession('B-휴대폰');
+const rv = await req('B가 "다른 기기 모두 로그아웃"', 'POST', '/api/sessions/revoke-others', { sid: sidB, expect: 200 });
+await req('다른 기기 쿠키 → 거절', 'GET', '/api/private/items', { sid: sidB3, expect: 401 });
+await req('지금 기기는 그대로', 'GET', '/api/private/items', { sid: sidB, expect: 200 });
+check('다른 기기 모두 로그아웃이 지금 기기만 남김', rv.data.ended >= 1, `ended=${rv.data.ended}`);
+
+// 이름 바꾸기 + 화면에 악성 코드가 실행되지 않는지 (XSS)
+const keyB = (await req('B의 패스키 목록', 'GET', '/api/passkeys', { sid: sidB, expect: 200 })).data.passkeys[0];
+await req('A 세션으로 B의 패스키 이름 바꾸기 → 거절', 'PATCH', `/api/passkeys/${encodeURIComponent(keyB.id)}`, { sid: sidA2, body: { label: '빼앗음' }, expect: 403 });
+const payload = '<img src=x onerror=__xss=1>';
+await req('B가 자기 패스키 이름을 HTML 코드로 바꿈', 'PATCH', `/api/passkeys/${encodeURIComponent(keyB.id)}`, { sid: sidB, body: { label: payload }, expect: 200 });
+await B1.page.goto(`${BASE}/private`);
+await B1.page.getByText(payload).first().waitFor();
+const xss = await B1.page.evaluate(() => ({ ran: typeof window.__xss !== 'undefined', imgs: document.querySelectorAll('.key img').length }));
+await shot(B1.page, '08-이름에-HTML-넣어도-글자로만');
+check('이름에 HTML을 넣어도 글자로만 보이고 실행되지 않음 (XSS 방지)', !xss.ran && xss.imgs === 0, `스크립트 실행=${xss.ran}, 만들어진 img 태그=${xss.imgs}개 · screens/08-이름에-HTML-넣어도-글자로만.png`);
+await req('이름을 원래대로', 'PATCH', `/api/passkeys/${encodeURIComponent(keyB.id)}`, { sid: sidB, body: { label: '테스트 보안 키' }, expect: 200 });
+
+// 보안 기록
+const evA = (await req('A의 최근 보안 기록', 'GET', '/api/activity', { sid: sidA2, expect: 200 })).data.events;
+const reasons = evA.filter((e) => !e.ok).map((e) => e.reason);
+check('A의 보안 기록에 서명 위조·챌린지 재사용 거절이 남음', reasons.includes('verification_failed') && reasons.includes('challenge_not_found'),
+  `실패 ${reasons.length}건: ${[...new Set(reasons)].join(', ')} · 성공 종류: ${[...new Set(evA.filter((e) => e.ok).map((e) => e.kind))].join(', ')}`);
+check('보안 기록에 패스키 추가·삭제가 남음', evA.some((e) => e.kind === 'add_passkey' && e.ok) && evA.some((e) => e.kind === 'delete_passkey' && e.ok), '');
+const evB = (await req('B의 최근 보안 기록', 'GET', '/api/activity', { sid: sidB, expect: 200 })).data.events;
+check('보안 기록도 계정끼리 섞이지 않음', !evB.some((e) => /노트북|휴대폰 Google/.test(e.label || '')), `B 기록 ${evB.length}건 중 A의 패스키 이름 0건`);
+await req('로그인 없이 보안 기록 요청 → 거절', 'GET', '/api/activity', { expect: 401 });
+await req('로그인 없이 기기 목록 요청 → 거절', 'GET', '/api/sessions', { expect: 401 });
+await A2.page.goto(`${BASE}/private`);
+await A2.page.getByText('최근 보안 기록').waitFor();
+await shot(A2.page, '09-기기목록-보안기록');
+check('비공개 화면에 로그인된 기기·최근 보안 기록이 보임', true, 'screens/09-기기목록-보안기록.png');
 md();
 
 // ── ⑤ 보안 보강 ───────────────────────────────────────────

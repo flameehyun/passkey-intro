@@ -87,6 +87,7 @@
       return d.passkeys.map(function (k) {
         return {
           id: k.id, name: k.label, where: k.where,
+          current: !!k.current,
           created: k.createdAt.slice(0, 10),
           lastUsed: k.lastUsedAt ? k.lastUsedAt.slice(0, 10) : null
         };
@@ -98,6 +99,13 @@
       return d.passkey;
     },
 
-    deletePasskey: function (id) { return call('DELETE', '/api/passkeys/' + encodeURIComponent(id)); }
+    deletePasskey: function (id) { return call('DELETE', '/api/passkeys/' + encodeURIComponent(id)); },
+    renamePasskey: function (id, label) { return call('PATCH', '/api/passkeys/' + encodeURIComponent(id), { label: label }); },
+
+    // 업그레이드: 로그인된 기기와 보안 기록
+    sessions: async function () { return (await call('GET', '/api/sessions')).sessions; },
+    endSession: function (id) { return call('DELETE', '/api/sessions/' + encodeURIComponent(id)); },
+    revokeOthers: function () { return call('POST', '/api/sessions/revoke-others'); },
+    activity: async function () { return (await call('GET', '/api/activity')).events; }
   };
 })();

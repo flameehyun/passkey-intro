@@ -8,6 +8,9 @@ export type Env = {
   AUTH_RATE_LIMIT?: string;  // 인증 요청 1분 허용 횟수 (IP당)
 };
 
-export type SessionUser = { id: string; displayName: string; sessionExpiresAt: number; idHash: string };
+export type SessionUser = {
+  id: string; displayName: string; sessionExpiresAt: number; idHash: string;
+  credentialId: string | null; lastSeenAt: number | null;
+};
 
 export type AppEnv = { Bindings: Env; Variables: { user: SessionUser } };

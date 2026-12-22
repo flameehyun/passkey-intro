@@ -1,5 +1,7 @@
 # 자기소개 페이지 + 패스키로 잠근 비공개 영역 (과제 8)
 
+[![verify](https://github.com/flameehyun/passkey-intro/actions/workflows/verify.yml/badge.svg)](https://github.com/flameehyun/passkey-intro/actions/workflows/verify.yml)
+
 과제 1의 자기소개 페이지를 그대로 두고, 그 아래에 **WebAuthn 패스키로만 열리는 본인 전용 비공개 영역**을 붙였습니다.
 비밀번호는 어디에도 없습니다. 비공개 영역의 내용은 모두 과제용으로 직접 만든 **가상의 내용**입니다.
 
@@ -25,7 +27,9 @@
 | 로그인 | `public/js/passkey.js` `login()` | `src/routes/login.ts` `POST /api/login/options`, `/verify` |
 | 로그아웃 | `public/js/passkey.js` `logout()` | `src/routes/logout.ts` `POST /api/logout` |
 | 비공개 자료 | `public/js/passkey.js` `items()` | `src/routes/private.ts` `GET /api/private/items`, `/items/:id` |
-| 패스키 관리 | `public/js/passkey.js` `passkeys()`, `deletePasskey()` | `src/routes/passkeys.ts` `GET /api/passkeys`, `DELETE /api/passkeys/:id` |
+| 패스키 관리 | `public/js/passkey.js` `passkeys()`, `renamePasskey()`, `deletePasskey()` | `src/routes/passkeys.ts` `GET /api/passkeys`, `PATCH`·`DELETE /api/passkeys/:id` |
+| 로그인된 기기 | `public/js/passkey.js` `sessions()`, `endSession()`, `revokeOthers()` | `src/routes/sessions.ts` `GET /api/sessions`, `DELETE /api/sessions/:id`, `POST /api/sessions/revoke-others` |
+| 보안 기록 | `public/js/passkey.js` `activity()` | `src/routes/sessions.ts` `GET /api/activity`, 기록은 `src/lib/activity.ts` |
 | 문지기 | — | `src/middleware/session.ts` `requireSession` (세션 없으면 401) |
 | 챌린지 | — | `src/lib/challenge.ts` (5분, 검증 전에 먼저 지움 → 재사용 불가) |
 | 횟수 제한 | — | `src/middleware/ratelimit.ts` (인증 요청 IP당 1분 30번, 넘으면 429) |
@@ -40,14 +44,18 @@
 - **횟수 제한**: 로그인 없이 부를 수 있는 `/api/register/*`, `/api/login/*` 는 IP당 1분 30번까지(넘으면 429). IP는 해시로만 저장
 - **패스키를 지우면 그 패스키로 연 다른 세션도 끝냄**: 세션마다 어떤 패스키로 열었는지 기록 (`sessions.credential_id`)
 - **요청 본문 16KB 제한**(413), **다른 사이트 Origin 거절**(403), 끝난 세션·챌린지 자동 정리
+- **로그인된 기기 관리**: 내 계정으로 열린 세션(브라우저·OS, 어떤 패스키로 열었는지, 마지막 사용)을 보고 하나씩 또는 "다른 기기 모두" 로그아웃. 남의 세션은 지울 수 없음(404)
+- **최근 보안 기록**: 로그인 성공·실패(서명 위조, 챌린지 재사용), 패스키 추가·삭제·이름 바꾸기, 로그아웃. IP·전체 User-Agent는 저장하지 않고 계정마다 최근 100건만 보관
+- **화면 출력은 모두 이스케이프**: 패스키 이름에 HTML을 넣어도 글자로만 보임 (검증 기록에 XSS 확인 포함)
 - `/private` 에 CSP(스크립트는 같은 사이트 파일만), 캐시 금지, 다른 사이트에 끼워 넣기 금지
 
 ## 검증 기록
 
 | 기록 | 대상 | 결과 |
 |---|---|---|
-| [evidence/test/검증기록.md](evidence/test/검증기록.md) | 시험용 배포 주소(HTTPS, 실제와 같은 코드·다른 DB) + 실제 주소 읽기 전용 확인 | 61/61 |
-| [evidence/local/검증기록.md](evidence/local/검증기록.md) | 로컬 | 51/51 |
+| [evidence/test/검증기록.md](evidence/test/검증기록.md) | 시험용 배포 주소(HTTPS, 실제와 같은 코드·다른 DB) + 실제 주소 읽기 전용 확인 | 86/86 |
+| [evidence/local/검증기록.md](evidence/local/검증기록.md) | 로컬 | 76/76 |
+| [GitHub Actions](https://github.com/flameehyun/passkey-intro/actions/workflows/verify.yml) | 올릴 때마다 자동: 타입 검사 + 로컬 서버에서 전체 검증 | 배지 참고 |
 
 ## 로컬에서 실행
 

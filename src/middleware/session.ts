@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import type { AppEnv, SessionUser } from '../types';
 import { now, randomB64url, sha256Hex, fail } from '../lib/util';
+import { deviceLabel } from '../lib/activity';
 
 /**
  * 로그인 뒤 사용자 식별: 서버 세션 방식 (T08-C32).
@@ -19,8 +20,8 @@ export async function createSession(c: Context<AppEnv>, userId: string, credenti
     // 끝난 세션은 새로 열 때마다 정리한다
     c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(t),
     c.env.DB
-      .prepare('INSERT INTO sessions (id_hash, user_id, credential_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
-      .bind(await sha256Hex(token), userId, credentialId, t, t + SESSION_TTL_MS),
+      .prepare('INSERT INTO sessions (id_hash, user_id, credential_id, device, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(await sha256Hex(token), userId, credentialId, deviceLabel(c.req.header('User-Agent')), t, t, t + SESSION_TTL_MS),
   ]);
   setCookie(c, COOKIE, token, {
     prefix: 'host',          // __Host- : Secure, Path=/, Domain 없음이 강제됨
@@ -38,7 +39,8 @@ export async function readSession(c: Context<AppEnv>): Promise<SessionUser | nul
   const idHash = await sha256Hex(token);
   const row = await c.env.DB
     .prepare(
-      `SELECT u.id AS id, u.display_name AS displayName, s.expires_at AS sessionExpiresAt
+      `SELECT u.id AS id, u.display_name AS displayName, s.expires_at AS sessionExpiresAt,
+              s.credential_id AS credentialId, s.last_seen_at AS lastSeenAt
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id_hash = ? AND s.expires_at > ?`,
     )
@@ -59,6 +61,10 @@ export async function destroySession(c: Context<AppEnv>): Promise<void> {
 export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   const user = await readSession(c);
   if (!user) return fail(c, 401, 'unauthenticated');
+  // 마지막으로 쓴 시각: 5분에 한 번만 갱신 (요청마다 쓰지 않도록)
+  if (!user.lastSeenAt || now() - user.lastSeenAt > 5 * 60 * 1000) {
+    await c.env.DB.prepare('UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?').bind(now(), user.idHash).run();
+  }
   c.set('user', user);
   await next();
 };

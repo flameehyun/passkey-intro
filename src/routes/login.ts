@@ -4,6 +4,7 @@ import type { AppEnv } from '../types';
 import { storeChallenge, consumeChallenge } from '../lib/challenge';
 import { createSession } from '../middleware/session';
 import { fail, challengeFromResponse, isoNow, toBuffer } from '../lib/util';
+import { deviceLabel, logEvent, recordEvent } from '../lib/activity';
 
 /**
  * 로그인 흐름 (카드 3)
@@ -26,7 +27,7 @@ login.post('/options', async (c) => {
   return c.json(options);
 });
 
-type CredRow = { id: string; user_id: string; public_key: string; counter: number; transports: string | null };
+type CredRow = { id: string; user_id: string; public_key: string; counter: number; transports: string | null; label: string };
 
 login.post('/verify', async (c) => {
   const env = c.env;
@@ -37,12 +38,18 @@ login.post('/verify', async (c) => {
 
   // 1. 챌린지를 먼저 지운다. 같은 응답을 다시 보내면 여기서 거절된다 (T08-C31)
   const row = await consumeChallenge(env.DB, challenge, 'login');
-  if (!row) return fail(c, 400, 'challenge_not_found');
+  const cred = await env.DB
+    .prepare('SELECT id, user_id, public_key, counter, transports, label FROM credentials WHERE id = ?')
+    .bind(response.id).first<CredRow>();
+  const device = deviceLabel(c.req.header('User-Agent'));
+  const failed = async (code: string) => {
+    // 등록된 패스키로 시도했다가 거절된 것은 그 계정의 보안 기록에 남긴다
+    if (cred) await logEvent(env.DB, { userId: cred.user_id, kind: 'login', ok: false, reason: code, credentialId: cred.id, label: cred.label, device });
+    return fail(c, 400, code);
+  };
+  if (!row) return failed('challenge_not_found');
 
   // 2. 이 자격 증명 ID로 저장된 공개키를 찾는다. 지운 패스키는 여기서 거절된다 (T08-C45)
-  const cred = await env.DB
-    .prepare('SELECT id, user_id, public_key, counter, transports FROM credentials WHERE id = ?')
-    .bind(response.id).first<CredRow>();
   if (!cred) return fail(c, 400, 'unknown_credential');
 
   // 3. 저장된 공개키로 서명을 검증한다. 결과가 verified일 때만 통과 (T08-C29, C30)
@@ -62,14 +69,15 @@ login.post('/verify', async (c) => {
       requireUserVerification: true,
     });
   } catch {
-    return fail(c, 400, 'verification_failed');
+    return failed('verification_failed');
   }
-  if (!verification.verified) return fail(c, 400, 'verification_failed');
+  if (!verification.verified) return failed('verification_failed');
 
-  await env.DB
-    .prepare('UPDATE credentials SET counter = ?, last_used_at = ? WHERE id = ?')
-    .bind(verification.authenticationInfo.newCounter, isoNow(), cred.id)
-    .run();
+  await env.DB.batch([
+    env.DB.prepare('UPDATE credentials SET counter = ?, last_used_at = ? WHERE id = ?')
+      .bind(verification.authenticationInfo.newCounter, isoNow(), cred.id),
+    ...recordEvent(env.DB, { userId: cred.user_id, kind: 'login', ok: true, credentialId: cred.id, label: cred.label, device }),
+  ]);
 
   const user = await env.DB
     .prepare('SELECT id, display_name AS displayName FROM users WHERE id = ?')

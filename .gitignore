@@ -4,3 +4,5 @@ node_modules/
 evidence/raw/
 test-results/
 playwright-report/
+evidence/ci/
+wrangler-dev.log

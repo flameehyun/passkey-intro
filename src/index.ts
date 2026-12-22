@@ -8,6 +8,7 @@ import login from './routes/login';
 import logout from './routes/logout';
 import passkeys from './routes/passkeys';
 import priv from './routes/private';
+import sessions from './routes/sessions';
 
 const app = new Hono<AppEnv>();
 
@@ -45,6 +46,7 @@ app.route('/api/login', login);
 app.route('/api/logout', logout);
 app.route('/api/passkeys', passkeys);
 app.route('/api/private', priv);
+app.route('/api', sessions); // /api/sessions, /api/activity
 
 app.get('/api/me', requireSession, (c) => {
   const u = c.get('user');

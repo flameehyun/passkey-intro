@@ -27,6 +27,7 @@
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
     alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    device: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
     info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
   };
 
@@ -118,8 +119,11 @@
   /* 5. 로그인 후: 비공개 항목 + 패스키 관리 */
   var lastAdded = null;
   async function renderUnlocked(user) {
-    var items, keys;
-    try { items = await api.items(); keys = await api.passkeys(); }
+    var items, keys, sess, events;
+    try {
+      var r = await Promise.all([api.items(), api.passkeys(), api.sessions(), api.activity()]);
+      items = r[0]; keys = r[1]; sess = r[2]; events = r[3];
+    }
     catch (e) { return renderLocked({ notice: '세션이 끝났어요. 다시 패스키로 열어 주세요.' }); }
 
     var itemHtml = items.length ? items.map(function (it) {
@@ -133,8 +137,9 @@
     var only = keys.length <= 1;
     var keyHtml = keys.map(function (k) {
       return '<li class="key' + (k.id === lastAdded ? ' just-added' : '') + '">' +
-        '<div class="key-top"><span class="key-name">' + esc(k.name) + '</span>' +
-        '<button class="btn btn-danger" type="button" data-act="delete" data-id="' + esc(k.id) + '" data-name="' + esc(k.name) + '">삭제</button></div>' +
+        '<div class="key-top"><span class="key-name">' + esc(k.name) + (k.current ? '<span class="current">지금 사용 중</span>' : '') + '</span>' +
+        '<span class="key-actions"><button class="btn btn-ghost btn-mini" type="button" data-act="rename" data-id="' + esc(k.id) + '" data-name="' + esc(k.name) + '">이름</button>' +
+        '<button class="btn btn-danger" type="button" data-act="delete" data-id="' + esc(k.id) + '" data-name="' + esc(k.name) + '">삭제</button></span></div>' +
         '<div class="key-meta"><span class="where">저장 위치: ' + esc(k.where) + '</span>' +
         '<span>등록한 날짜: ' + esc(k.created) + '</span>' +
         '<span>마지막 사용: ' + esc(k.lastUsed || '아직 없음') + '</span></div></li>';
@@ -152,7 +157,75 @@
       '<div class="body"><div><p class="kicker">// PASSKEYS · ' + keys.length + '개</p><h2 id="keys-title">내 패스키</h2></div>' +
       '<ul class="key-list">' + keyHtml + '</ul>' +
       (only ? '<div class="note warn">' + ICON.alert + '<span>패스키가 하나뿐이에요. 이 패스키를 잃으면 다시 들어올 방법이 없으니, 다른 기기나 보안 키로 하나 더 등록해 두세요.</span></div>' : '') +
-      '<button class="btn btn-ghost" type="button" data-act="add">+ 패스키 추가</button></div></aside></div>';
+      '<button class="btn btn-ghost" type="button" data-act="add">+ 패스키 추가</button></div></aside></div>' +
+      renderPanels(sess, events);
+  }
+
+  /* 업그레이드: 로그인된 기기 + 최근 보안 기록 */
+  function when(ms) {
+    return new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  var EVENT_TEXT = {
+    login: '로그인', register: '계정 만들기', add_passkey: '패스키 추가', delete_passkey: '패스키 삭제',
+    rename_passkey: '패스키 이름 바꾸기', logout: '로그아웃', end_session: '기기 로그아웃'
+  };
+  var REASON_TEXT = {
+    verification_failed: '서명이 맞지 않아 거절', challenge_not_found: '챌린지 재사용·만료로 거절'
+  };
+  function windowPanel(path, kicker, title, inner, headExtra) {
+    return '<section class="window panel"><div class="titlebar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span aria-hidden="true">' + path + '</span></div>' +
+      '<div class="body"><div class="panel-head"><div><p class="kicker">' + kicker + '</p><h2>' + title + '</h2></div>' + (headExtra || '') + '</div>' + inner + '</div></section>';
+  }
+  function renderPanels(sess, events) {
+    var others = sess.filter(function (s) { return !s.current; }).length;
+    var sessHtml = '<ul class="row-list">' + sess.map(function (s) {
+      return '<li class="row-item"><span class="ic" aria-hidden="true">' + ICON.device + '</span><div>' +
+        '<div class="t">' + esc(s.device) + (s.current ? '<span class="badge">지금 이 기기</span>' : '') + '</div>' +
+        '<div class="s">패스키: ' + esc(s.passkey) + ' · 로그인 ' + esc(when(s.createdAt)) + ' · 마지막 사용 ' + esc(when(s.lastSeenAt)) + '</div></div>' +
+        (s.current ? '<span></span>' : '<button class="btn btn-danger" type="button" data-act="end-session" data-id="' + esc(s.id) + '" data-name="' + esc(s.device) + '">로그아웃</button>') +
+        '</li>';
+    }).join('') + '</ul>' +
+      (others ? '' : '<p class="muted" style="font-size:.8rem">다른 기기에서 로그인된 세션은 없어요.</p>');
+    var evHtml = events.length ? '<ul class="row-list">' + events.map(function (e) {
+      var title = (EVENT_TEXT[e.kind] || e.kind) + (e.ok ? '' : ' 실패');
+      return '<li class="row-item"><span class="ic ' + (e.ok ? 'ok' : 'bad') + '" aria-hidden="true">' + (e.ok ? ICON.check : ICON.x) + '</span><div>' +
+        '<div class="t">' + esc(title) + (e.label ? ' · ' + esc(e.label) : '') + '</div>' +
+        '<div class="s">' + (e.ok ? '' : esc(REASON_TEXT[e.reason] || e.reason || '') + ' · ') + esc(e.device || '') + ' · ' + esc(when(e.at)) + '</div></div><span></span></li>';
+    }).join('') + '</ul>' : '<p class="muted" style="font-size:.8rem">아직 기록이 없어요.</p>';
+    return '<div class="layout2">' +
+      windowPanel('~/sessions', '// SESSIONS · ' + sess.length + '개', '로그인된 기기', sessHtml,
+        others ? '<button class="btn btn-ghost btn-mini" type="button" data-act="revoke-others">다른 기기 모두 로그아웃</button>' : '') +
+      windowPanel('~/activity', '// ACTIVITY · 최근 ' + events.length + '건', '최근 보안 기록', evHtml +
+        '<p class="muted" style="font-size:.74rem">IP 주소는 남기지 않고, 브라우저·OS 이름만 기록해요.</p>') +
+      '</div>';
+  }
+
+  function askRename(id, name) {
+    var d = dialog('<div><p class="kicker">// RENAME PASSKEY</p><h2>패스키 이름 바꾸기</h2></div>' +
+      '<form method="dialog" class="field"><label for="rn">새 이름</label><input id="rn" maxlength="30" required autocomplete="off">' +
+      '<div class="actions" style="margin-top:12px"><button class="btn btn-primary" value="ok">바꾸기</button><button class="btn btn-ghost" value="cancel" formnovalidate>취소</button></div></form>');
+    d.querySelector('#rn').value = name;
+    d.addEventListener('close', async function () {
+      if (d.returnValue !== 'ok') return;
+      var label = d.querySelector('#rn').value.trim();
+      var user = await api.session();
+      try { await api.renamePasskey(id, label); toast('이름을 바꿨어요'); renderUnlocked(user); }
+      catch (e) { toast('이름을 바꾸지 못했어요.'); }
+    });
+  }
+  function askEndSession(id, name) {
+    var d = dialog('<div><p class="kicker">// END SESSION</p><h2>이 기기를 로그아웃할까요?</h2></div>' +
+      '<p class="muted" style="font-size:.9rem"><strong>' + esc(name) + '</strong> 에서 열려 있는 비공개 영역이 바로 닫혀요. 그 기기에서 다시 보려면 패스키로 다시 열어야 해요.</p>' +
+      '<form method="dialog" class="actions"><button class="btn btn-danger" style="padding:11px 20px;font-size:.95rem" value="ok">로그아웃</button><button class="btn btn-ghost" value="cancel">취소</button></form>');
+    d.addEventListener('close', async function () {
+      if (d.returnValue !== 'ok') return;
+      var user = await api.session();
+      try {
+        if (id === '*') { var r = await api.revokeOthers(); toast('다른 기기 ' + r.ended + '곳을 로그아웃했어요'); }
+        else { await api.endSession(id); toast('그 기기를 로그아웃했어요'); }
+        renderUnlocked(user);
+      } catch (e) { toast('로그아웃하지 못했어요.'); }
+    });
   }
 
   /* 대화상자: 패스키 이름 입력, 삭제 확인 */
@@ -234,6 +307,9 @@
     else if (act === 'logout') api.logout().then(function () { renderLocked({ notice: '로그아웃했어요. 서버의 세션도 지웠어요.' }); });
     else if (act === 'add') askAdd();
     else if (act === 'delete') askDelete(b.dataset.id, b.dataset.name);
+    else if (act === 'rename') askRename(b.dataset.id, b.dataset.name);
+    else if (act === 'end-session') askEndSession(b.dataset.id, b.dataset.name);
+    else if (act === 'revoke-others') askEndSession('*', '다른 모든 기기');
   });
   app.addEventListener('submit', function (ev) {
     var f = ev.target.closest('[data-form="signup"]'); if (!f) return;
