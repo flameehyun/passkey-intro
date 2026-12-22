@@ -393,7 +393,7 @@ figcaption { padding: 2.2mm 3.5mm; font-size: 9pt; display: flex; justify-conten
 
 <section class="cover">
   <div class="band">
-    <div class="who"><span>제출자</span><b>김수현</b><em>보안 솔루션 엔지니어 지원</em></div>
+    <div class="who"><span>제출자</span><b>김수현</b></div>
     <div class="k">ASSIGNMENT 08 · WEBAUTHN PASSKEY</div>
     <h1>자기소개 페이지에<br>패스키로 잠근 본인 전용 비공개 영역</h1>
     <p>과제 1의 소개 페이지는 그대로 두고, 비밀번호 없이 패스키로만 열리는 공간을 붙였습니다.</p>
