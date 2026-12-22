@@ -98,13 +98,13 @@ function recordTables(text) {
   flush();
   const badge = (st) => !st ? '' : `<span class="st ${+st < 300 ? 'ok' : 'no'}">${st}${+st < 300 ? ' 성공' : ' 거절'}</span>`;
   return out.map((x) => `<h3>${esc(plain(x.title))}</h3>
-<table class="rt"><colgroup><col style="width:7mm"><col style="width:46%"><col><col style="width:31%"></colgroup>
-<thead><tr><th></th><th>확인한 것</th><th>보낸 요청</th><th>받은 응답</th></tr></thead><tbody>
+<table class="rt"><colgroup><col style="width:6mm"><col style="width:52%"><col></colgroup>
+<thead><tr><th></th><th>확인한 것</th><th>요청 → 응답</th></tr></thead><tbody>
 ${x.rows.map((r) => {
-    const det = r.detail ? `<div class="det">${esc(cut(plain(r.detail).replace(/`/g, ''), 170))}</div>` : '';
-    const req = r.req ? `<code>${esc(cut(r.req, 90))}</code>` : '<span class="na">—</span>';
-    const res = r.status ? `${badge(r.status)}<code>${esc(cut(r.res, 70))}</code>` : '<span class="na">기록 참고</span>';
-    return `<tr><td class="mk ${r.ok ? 'ok' : 'no'}">${r.ok ? '✓' : '✗'}</td><td><b>${esc(r.title)}</b>${det}</td><td>${req}</td><td>${res}</td></tr>`;
+    const det = r.detail ? `<div class="det">${esc(cut(plain(r.detail).replace(/`/g, ''), 120))}</div>` : '';
+    const req = r.req ? `<code>${esc(cut(r.req.replace(/ · 본문: .*/, ' · 본문 있음'), 64))}</code>` : '';
+    const res = r.status ? `${badge(r.status)} <code class="rs">${esc(cut(r.res, 52))}</code>` : '<span class="na">왼쪽 값 참고</span>';
+    return `<tr><td class="mk ${r.ok ? 'ok' : 'no'}">${r.ok ? '✓' : '✗'}</td><td><b>${esc(r.title)}</b>${det}</td><td>${req}${res}</td></tr>`;
   }).join('')}
 </tbody></table>`).join('\n');
 }
@@ -138,13 +138,13 @@ const total = (record.match(/\*\*결과: (\d+\/\d+) 통과\*\*/) || [])[1] || '?
 const made = ((record.match(/만든 시각: (\S+)/) || [])[1] || '').slice(0, 10);
 let src = '';
 try { src = await (await fetch(`${PROD}/private`)).text(); } catch { src = '(받아오지 못함)'; }
-const srcHead = src.split('\n').slice(0, 13).join('\n') + '\n  …';
+const srcHead = src.split('\n').slice(0, 9).join('\n') + '\n  …';
 
 const EV = '../../evidence/test/screens/';
 // 화면 사진: 같은 크기 틀에 위쪽부터 잘라 넣는다
 const frame = (img, cap, crit, opt = {}) => `<figure class="fr ${opt.dark === false ? 'light' : ''}">
   <div class="fbar"><i></i><i></i><i></i><span>${esc(opt.url || 'passkey-intro.flameehyun.workers.dev/private')}</span></div>
-  <div class="fimg" style="height:${opt.h || 62}mm"><img src="${img}" style="object-position:${opt.pos || 'top'}"></div>
+  <div class="fimg" style="height:${opt.h || 50}mm"><img src="${img}" style="object-position:${opt.pos || 'top'}"></div>
   <figcaption><b>${cap}</b>${crit ? `<span class="crit">${crit}</span>` : ''}</figcaption></figure>`;
 const phone = (img, cap, crit) => `<figure class="ph"><div class="pimg"><img src="${img}"></div><figcaption><b>${cap}</b>${crit ? `<span class="crit">${crit}</span>` : ''}</figcaption></figure>`;
 
@@ -221,7 +221,7 @@ function critValue(code) {
   const its = ITEMS.filter((it) => it.codes.includes(code));
   if (!its.length) return { v: '<span class="na">—</span>', w: WHERE[code] || '' };
   const cut = (t, n) => (t.length > n ? t.slice(0, n) + '…' : t);
-  const v = its.slice(0, 2).map((it) => {
+  const v = its.slice(0, 1).map((it) => {
     const name = esc(it.title.replace(/\s*\(C[^)]*\)/g, ''));
     if (it.status) return `<div><span class="st ${+it.status < 300 ? 'ok' : 'no'}">${it.status}</span> <code>${esc(cut(it.req.replace(/ · 쿠키: .*/, ''), 46))}</code><div class="det">${name} · ${esc(cut(it.res, 46))}</div></div>`;
     return `<div>${esc(cut(it.detail.replace(/\`/g, ''), 120))}<div class="det">${name}</div></div>`;
@@ -304,7 +304,7 @@ const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>
 * { box-sizing: border-box; }
 body { margin: 0; font: 10.3pt/1.62 Pretendard,"Malgun Gothic",sans-serif; color: var(--ink); }
 .pg { padding: 0; }
-.part { break-before: page; }
+.part { margin-top: 8mm; } .part.np { break-before: page; margin-top: 0; }
 h2 { font-size: 15pt; margin: 0 0 4mm; padding: 3mm 4.5mm; color: #fff; background: linear-gradient(90deg,var(--navy),#1d3270); border-radius: 3mm; break-after: avoid; }
 h2 .n { font: 700 10pt Consolas,monospace; color: var(--sky); margin-right: 3mm; letter-spacing: .06em; }
 h3 { font-size: 12pt; margin: 6mm 0 2mm; color: #12245e; padding-left: 3mm; border-left: 3px solid var(--blue); break-after: avoid; }
@@ -359,8 +359,8 @@ img { max-width: 100%; } hr { display: none; }
 figcaption { padding: 2.2mm 3.5mm; font-size: 9pt; display: flex; justify-content: space-between; gap: 3mm; }
 .crit { font: 700 7.8pt Consolas,monospace; color: var(--blue); background: #e8eefc; border-radius: 99px; padding: .4mm 2.4mm; white-space: nowrap; align-self: center; }
 .phones { display: flex; gap: 8mm; justify-content: center; }
-.ph { margin: 0; width: 52mm; break-inside: avoid; }
-.pimg { height: 100mm; border: 2.2mm solid #1c2740; border-radius: 6mm; overflow: hidden; background: #0d1626; }
+.ph { margin: 0; width: 44mm; break-inside: avoid; }
+.pimg { height: 84mm; border: 2.2mm solid #1c2740; border-radius: 6mm; overflow: hidden; background: #0d1626; }
 .pimg img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .ph figcaption { padding: 2mm 0; flex-direction: column; align-items: flex-start; gap: 1mm; }
 .codebox { margin: 0 0 5mm; border-radius: 3mm; overflow: hidden; break-inside: avoid; border: 1px solid #23314f; }
@@ -371,7 +371,7 @@ figcaption { padding: 2.2mm 3.5mm; font-size: 9pt; display: flex; justify-conten
 .doc table { font-size: 8.7pt; }
 .rec { font-size: 8.5pt; } .rec h2 { font-size: 13pt; } .rec h3 { font-size: 10.5pt; } .rec li { margin: .3mm 0; }
 .rec img { display: none; }
-.scope { margin-bottom: 5mm; break-inside: avoid; } .sh { display: flex; align-items: baseline; gap: 3mm; border-bottom: 2px solid var(--blue); padding-bottom: 1mm; }
+.scope { margin-bottom: 4mm; } .sh, .why { break-after: avoid; } .sh { display: flex; align-items: baseline; gap: 3mm; border-bottom: 2px solid var(--blue); padding-bottom: 1mm; }
 .sh span { font: 700 8pt Consolas,monospace; color: var(--blue); letter-spacing: .1em; } .sh b { font-size: 12pt; color: #12245e; }
 .why { font-size: 8.8pt; color: var(--muted); margin: 1.5mm 0 1mm; }
 .sc { font-size: 8.2pt; table-layout: fixed; margin-top: 1mm; } .sc td { padding: 1.6mm 2mm; word-break: break-all; } .sc code { font-size: 7.4pt; }
@@ -381,7 +381,7 @@ figcaption { padding: 2.2mm 3.5mm; font-size: 9pt; display: flex; justify-conten
 .ct .val { word-break: break-all; } .ct .val code { font-size: 7.2pt; background: none; padding: 0; } .ct .val .det { color: var(--muted); font-size: 7.2pt; } .ct .val > div + div { margin-top: 1mm; }
 .ct .wh { color: var(--muted); font-size: 7.4pt; }
 .sum { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm 6mm; background: var(--soft); border-radius: 2.5mm; padding: 3mm 4mm; font-size: 8.6pt; margin-bottom: 3mm; }
-.rt { font-size: 7.9pt; table-layout: fixed; } .rt th { font-size: 8pt; } .rt td { padding: 1.5mm 1.8mm; }
+.rt code.rs { display: inline; } .rt { font-size: 7.9pt; table-layout: fixed; } .rt th { font-size: 8pt; } .rt td { padding: 1.5mm 1.8mm; }
 .rt td b { color: var(--ink); } .rt .det { color: var(--muted); font-size: 7.4pt; margin-top: .6mm; word-break: break-all; }
 .rt code { font-size: 7pt; background: none; padding: 0; color: #2f3b5c; display: block; }
 .rt .mk { text-align: center; font-weight: 800; } .rt .mk.ok { color: #16a34a; } .rt .mk.no { color: #dc2626; }
@@ -479,7 +479,7 @@ ${phone('img/p08-아이폰-본인로그인.png', '실제 아이폰 Face ID로 �
 </div></div>
 </section>
 
-<section class="pg part doc"><h2><span class="n">06</span>인증 구현 설명서</h2>
+<section class="pg part np doc"><h2><span class="n">06</span>인증 구현 설명서</h2>
 ${md(guide, 'docs/')}
 </section>
 
@@ -496,7 +496,7 @@ ${frame(EV + '13-한번더확인-연장.png', '7. 중요한 작업 전 한 번 �
 ${frame(EV + '14-지원현황-보드.png', '8. 지원 현황 보드 (가상)', '', { pos: 'center 55%' })}
 </div></section>
 
-<section class="pg part rec"><h2><span class="n">++</span>부록 · 검증 기록 전문</h2>
+<section class="pg part np rec"><h2><span class="n">++</span>부록 · 검증 기록 전문</h2>
 <p class="small">원본: <a href="${BLOB}evidence/test/검증기록.md">${BLOB}evidence/test/검증기록.md</a></p>
 <div class="sum"><span>대상 <b>시험 주소 (HTTPS)</b> · 실제 주소와 같은 코드, 다른 DB</span><span>인증기 <b>브라우저 가상 인증기</b></span><span>결과 <b>${total} 통과</b> · ${made}</span><span>세션 값은 앞 4글자만 남기고 가림</span></div>
 ${recordTables(record)}
