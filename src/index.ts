@@ -1,0 +1,47 @@
+import { Hono } from 'hono';
+import type { AppEnv } from './types';
+import { fail } from './lib/util';
+import { requireSession } from './middleware/session';
+import register from './routes/register';
+import login from './routes/login';
+import logout from './routes/logout';
+import passkeys from './routes/passkeys';
+import priv from './routes/private';
+
+const app = new Hono<AppEnv>();
+
+// API 응답 공통: 캐시 금지, 형식 추측 금지
+app.use('/api/*', async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store');
+  c.header('X-Content-Type-Options', 'nosniff');
+});
+
+// 상태를 바꾸는 요청은 우리 사이트에서 보낸 것만 받는다 (CSRF 방지, SameSite=Strict 쿠키와 함께)
+app.use('/api/*', async (c, next) => {
+  if (c.req.method !== 'GET' && c.req.header('Origin') !== c.env.ORIGIN) {
+    return fail(c, 403, 'bad_origin');
+  }
+  await next();
+});
+
+// 화면이 처음에 읽는 설정값 (가입을 받는지)
+app.get('/api/config', (c) => c.json({ registrationOpen: c.env.REGISTRATION_OPEN === 'true' }));
+
+app.route('/api/register', register);
+app.route('/api/login', login);
+app.route('/api/logout', logout);
+app.route('/api/passkeys', passkeys);
+app.route('/api/private', priv);
+
+app.get('/api/me', requireSession, (c) => {
+  const u = c.get('user');
+  return c.json({ user: { id: u.id, displayName: u.displayName }, sessionExpiresAt: u.sessionExpiresAt });
+});
+
+app.all('/api/*', (c) => fail(c, 404, 'not_found'));
+
+// 그 밖의 주소는 public/ 폴더의 정적 파일 (공개 소개 페이지, 비공개 영역의 빈 화면)
+app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+
+export default app;

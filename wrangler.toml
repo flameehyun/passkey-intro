@@ -1,0 +1,40 @@
+# ── 로컬 개발용 (npm run dev) ───────────────────────────────
+name = "passkey-intro-dev"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# 공개 페이지·화면 파일. /api/* 는 파일이 없으므로 Worker 코드(src/index.ts)가 받는다.
+[assets]
+directory = "public"
+binding = "ASSETS"
+html_handling = "drop-trailing-slash"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "passkey-intro"
+database_id = "00000000-0000-0000-0000-000000000000"  # 로컬에서는 쓰이지 않음
+migrations_dir = "migrations"
+
+[vars]
+RP_ID = "localhost"
+RP_NAME = "김수현 소개 페이지"
+ORIGIN = "http://localhost:8787"
+REGISTRATION_OPEN = "true"
+
+# ── 배포용 (npm run deploy) ────────────────────────────────
+# scripts/deploy.mjs 가 database_id, RP_ID, ORIGIN 을 채운다.
+[env.production]
+name = "passkey-intro"
+workers_dev = true
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "passkey-intro"
+database_id = "31cb90de-d0c2-4e38-9e94-441d6d4665ff"
+migrations_dir = "migrations"
+
+[env.production.vars]
+RP_ID = "passkey-intro.flameehyun.workers.dev"
+RP_NAME = "김수현 소개 페이지"
+ORIGIN = "https://passkey-intro.flameehyun.workers.dev"
+REGISTRATION_OPEN = "false"

@@ -1,0 +1,32 @@
+{
+  "name": "passkey-intro",
+  "version": "1.0.0",
+  "description": "자기소개 페이지 + WebAuthn 패스키로 잠근 비공개 영역 (과제 8)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply passkey-intro --local",
+    "db:seed:local": "wrangler d1 execute passkey-intro --local --file seed/items.sql",
+    "deploy": "node scripts/deploy.mjs deploy",
+    "typecheck": "tsc --noEmit",
+    "evidence": "node scripts/evidence.mjs",
+    "seed:remote": "node scripts/deploy.mjs seed",
+    "deploy:close": "node scripts/deploy.mjs close"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3",
+    "hono": "^4.13.27"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "playwright-core": "^1.66.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.176.2"
+  },
+  "allowScripts": {
+    "workerd@1.20261217.1": true
+  },
+  "private": true
+}

@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>김수현 | 보안 솔루션 엔지니어 지원자</title>
+  <link rel="icon" href="data:,">
+  <script>
+    try { if (localStorage.getItem('reduceMotion') === '1') document.documentElement.classList.add('reduce-motion'); } catch (e) {}
+  </script>
+  <meta name="description" content="정보보호 직무 면접관께 드리는 김수현의 자기소개 페이지">
+  <!-- 링크 미리보기(썸네일) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:url" content="https://flameehyun.github.io/with-kimsuhyun/">
+  <meta property="og:title" content="김수현 | 보안 솔루션 엔지니어 지원자">
+  <meta property="og:description" content="정보보호 직무 면접관께 드리는 김수현의 자기소개 페이지">
+  <meta property="og:image" content="https://flameehyun.github.io/with-kimsuhyun/images/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="김수현, 보안 솔루션 엔지니어 지원, 책임감·끈기·진심">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap">
+  <style>
+    :root {
+      --bg: #eef1f6;
+      --grid: rgba(35, 72, 214, .06);
+      --card: #ffffff;
+      --ink: #0f1b2d;
+      --muted: #566176;
+      --accent: #2348d6;
+      --accent-ink: #1a37a8;
+      --accent-soft: #eaeffd;
+      --line: #e3e8f0;
+      --bar: #f6f8fb;
+      --ok: #15803d;
+      --focus: #b45309;
+      --shadow: 0 1px 2px rgba(15, 27, 45, .04), 0 8px 24px rgba(15, 27, 45, .06);
+      --radius: 16px;
+      --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+      /* 모눈 배경: 에디터·설계도 느낌을 아주 옅게 */
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 28px 28px;
+      color: var(--ink);
+      line-height: 1.6;
+      letter-spacing: -0.01em;
+      min-height: 100vh;
+      word-break: keep-all;
+    }
+    .mono { font-family: var(--mono); letter-spacing: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 32px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+
+    /* 창(window) 모양 카드 공통 */
+    .window {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .titlebar {
+      display: flex; align-items: center; gap: 12px;
+      height: 30px; padding: 0 14px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--line);
+      font-family: var(--mono); font-size: .75rem; color: var(--muted);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots i { width: 10px; height: 10px; border-radius: 50%; background: #d5dbe5; }
+    .dots i:nth-child(1) { background: #f87171; }
+    .dots i:nth-child(2) { background: #fbbf24; }
+    .dots i:nth-child(3) { background: #34d399; }
+
+    /* ── 왼쪽: 소개 ───────────────────────── */
+    .left { position: sticky; top: 24px; display: grid; gap: 14px; }
+    .intro-body { padding: 16px 24px 20px; }
+    .head { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: center; }
+    .photo {
+      width: 120px; height: 160px; /* 원본 비율 3:4 그대로 (파일 600×800) */
+      border-radius: 16px;
+      object-fit: cover; object-position: center top;
+      background: var(--accent-soft);
+      border: 1px solid var(--line);
+    }
+    .status {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--mono); font-size: .72rem; font-weight: 700;
+      color: var(--ok);
+    }
+    .status::before {
+      content: ""; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--ok); box-shadow: 0 0 0 3px rgba(21, 128, 61, .15);
+    }
+    h1 { font-size: 1.9rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.03em; margin-top: 2px; }
+    .meta-line { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .92rem; margin-top: 4px; }
+    .mbti {
+      font-family: var(--mono); font-size: .72rem; font-weight: 700;
+      color: var(--accent-ink); background: var(--accent-soft);
+      padding: 2px 8px; border-radius: 6px;
+    }
+    .one-line {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-left: 3px solid var(--accent);
+      background: linear-gradient(90deg, var(--accent-soft), transparent);
+      border-radius: 0 10px 10px 0;
+      font-size: 1rem; font-weight: 600; line-height: 1.55;
+    }
+
+    .info { margin-top: 12px; display: grid; gap: 6px; }
+    .info > div { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: baseline; }
+    .info dt { font-family: var(--mono); font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .info dd { font-size: .93rem; font-weight: 500; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: .8rem; font-weight: 600;
+      padding: 2px 9px; border-radius: 6px;
+      border: 1px solid var(--line); background: var(--bar);
+    }
+    .awards { list-style: none; display: grid; gap: 2px; }
+    .awards li { display: flex; align-items: center; gap: 6px; font-size: .92rem; font-weight: 600; }
+    .awards li::before { content: "🏆"; font-size: .78rem; }
+
+
+    /* ── 오른쪽 ────────────────────────────── */
+    .right { display: grid; gap: 14px; }
+    .kicker { font-family: var(--mono); font-size: .75rem; font-weight: 700; color: var(--accent-ink); }
+    .sec-head h2 { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.03em; }
+    .sec-head .hint { color: var(--muted); font-size: .9rem; }
+
+    /* 펼침 카드 공통 */
+    .cards { display: grid; gap: 8px; margin-top: 8px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+    .card:hover { border-color: #c9d3e6; }
+    .card:has([aria-expanded="true"]) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+    .card h3, .card h2.inline { font-size: 1rem; font-weight: inherit; letter-spacing: inherit; }
+
+    .toggle {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 42px 1fr 32px;
+      align-items: center;
+      gap: 14px;
+      background: none; border: none;
+      padding: 12px 18px;
+      font: inherit; color: inherit; text-align: left;
+      cursor: pointer;
+      border-radius: var(--radius);
+    }
+    .num {
+      width: 42px; height: 42px; border-radius: 12px;
+      display: grid; place-items: center;
+      background: var(--accent-soft); color: var(--accent-ink);
+      font-family: var(--mono); font-weight: 700; font-size: .9rem;
+      transition: background .2s ease, color .2s ease;
+    }
+    .toggle[aria-expanded="true"] .num { background: var(--accent); color: #fff; }
+    .toggle .title { display: block; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; }
+    .toggle .sub { display: block; color: var(--muted); font-size: .86rem; margin-top: 1px; }
+    .chev {
+      width: 32px; height: 32px; border-radius: 50%;
+      display: grid; place-items: center;
+      border: 1px solid var(--line); color: var(--ink);
+      transition: transform .25s ease, background .2s ease;
+    }
+    .chev svg { width: 15px; height: 15px; }
+    .toggle:hover .chev { background: var(--bar); }
+    .toggle[aria-expanded="true"] .chev { transform: rotate(180deg); background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    /* 장점 제목과 안내 문구를 한 줄에 */
+    .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+    .sec-head .kicker { flex-basis: 100%; }
+
+    /* 함께 하고 싶은 것 카드: 터미널 느낌 */
+    .card.idea .num { background: var(--ink); color: #7dd3fc; }
+    .card.idea .toggle[aria-expanded="true"] .num { background: var(--accent); color: #fff; }
+    .card.idea .tag-new {
+      font-family: var(--mono); font-size: .68rem; font-weight: 700;
+      color: var(--accent-ink); background: var(--accent-soft);
+      padding: 1px 6px; border-radius: 4px; margin-left: 6px; vertical-align: 2px;
+    }
+
+    .detail { padding: 0 18px 18px 74px; }
+    .detail:not([hidden]) { animation: reveal .25s ease; }
+    @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+    .steps { position: relative; display: grid; gap: 10px; }
+    .steps::before {
+      content: ""; position: absolute; left: 21px; top: 12px; bottom: 12px;
+      width: 2px; background: var(--line);
+    }
+    .steps > div { position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start; }
+    .steps dt {
+      font-size: .75rem; font-weight: 800; text-align: center;
+      padding: 3px 0; border-radius: 7px;
+      background: var(--card); border: 1px solid var(--line); color: var(--accent-ink);
+    }
+    .steps > div:last-child dt { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .steps dd { font-size: .92rem; padding-top: 1px; }
+
+    .proof {
+      margin-top: 12px;
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 10px 12px;
+      border: 1px dashed #c7d1e3; border-radius: 10px;
+      background: var(--bar);
+      font-size: .86rem; color: var(--muted);
+    }
+    .proof svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 3px; color: var(--accent-ink); }
+    .proof strong { color: var(--ink); }
+
+    /* 포트폴리오 */
+    .works { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .work {
+      display: grid; gap: 4px; align-content: start;
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 14px 18px;
+    }
+    .work .shot { width: 100%; height: 120px; object-fit: cover; object-position: center top; border-radius: 10px; border: 1px solid var(--line); background: var(--bar); margin-bottom: 4px; }
+    .work .role b { color: var(--ink); margin-right: 4px; }
+    .work .tool { font-size: .76rem; font-weight: 700; letter-spacing: .01em; color: var(--accent-ink); }
+    .work h3 { font-size: 1.02rem; font-weight: 700; letter-spacing: -0.02em; }
+    .work p { font-size: .86rem; color: var(--muted); }
+    .work a {
+      justify-self: start; margin-top: 4px;
+      font-size: .86rem; font-weight: 700; color: var(--accent-ink);
+      text-decoration: underline; text-underline-offset: 3px;
+    }
+    .work a:hover { color: var(--accent); }
+
+    .mail { color: var(--accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .gpa { font-size: .8rem; font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
+
+    /* 포트폴리오 자료 펼침 */
+    .files-toggle {
+      justify-self: start; margin-top: 6px;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--bar); border: 1px solid var(--line); border-radius: 8px;
+      padding: 5px 10px; font: inherit; font-size: .84rem; font-weight: 700;
+      color: var(--accent-ink); cursor: pointer;
+    }
+    .files-toggle:hover { border-color: var(--accent); }
+    .files-toggle .chev-s { transition: transform .2s ease; display: inline-block; }
+    .files-toggle[aria-expanded="true"] .chev-s { transform: rotate(180deg); }
+    .files { list-style: none; display: grid; gap: 4px; margin-top: 6px; }
+    .files a { font-size: .86rem; font-weight: 600; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+    .files a:hover { color: var(--accent); }
+    .files .kind { font-family: var(--mono); font-size: .68rem; font-weight: 700; color: var(--muted); margin-right: 6px; }
+
+    /* 자기소개서 */
+    .essay-more {
+      width: 100%;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      background: var(--card); border: 1px dashed #b9c5dc; border-radius: var(--radius);
+      padding: 12px; font: inherit; font-size: 1rem; font-weight: 700; color: var(--ink); cursor: pointer;
+    }
+    .essay-more:hover { border-color: var(--accent); color: var(--accent-ink); }
+    .essay-more .dots-3 { font-family: var(--mono); letter-spacing: .2em; color: var(--accent-ink); }
+    .essays { display: grid; gap: 8px; margin-top: 8px; }
+    .essay-body { padding: 0 22px 18px; }
+    .essay-body p { font-size: .92rem; line-height: 1.75; }
+    .essay-body p + p { margin-top: 10px; }
+    .essay-body .lead { font-weight: 700; color: var(--accent-ink); }
+
+    /* 페이지 점 */
+    .pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .pager-bottom { justify-content: center; margin-top: 6px; }
+    .dot {
+      width: 12px; height: 12px; padding: 0; border-radius: 50%;
+      border: 2px solid var(--accent); background: var(--card); cursor: pointer;
+      transition: background .2s ease, transform .2s ease;
+    }
+    .dot:hover { transform: scale(1.2); }
+    .dot[aria-current="page"] { background: var(--accent); }
+    .page { display: grid; gap: 14px; }
+    .page[hidden] { display: none; }
+    .next-page {
+      justify-self: end;
+      background: none; border: 1px solid var(--line); border-radius: 999px;
+      padding: 6px 14px; font: inherit; font-size: .86rem; font-weight: 700;
+      color: var(--accent-ink); cursor: pointer;
+    }
+    .next-page:hover { border-color: var(--accent); background: var(--accent-soft); }
+    #page-2 .next-page { justify-self: start; }
+    .commit-steps { margin: 12px 0; }
+
+    /* 왼쪽 프로필 그룹 */
+    .groups { margin-top: 14px; display: grid; gap: 10px; }
+    .grp { border-top: 1px solid var(--line); padding-top: 10px; }
+    .grp-title { font-size: .78rem; font-weight: 800; letter-spacing: .02em; color: var(--accent-ink); margin-bottom: 6px; }
+    .grp-sub { font-size: .82rem; font-weight: 600; color: var(--muted); margin: -2px 0 4px; }
+    .rows { list-style: none; display: grid; gap: 4px; }
+    .rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: .92rem; }
+    .r-main { font-weight: 600; }
+    .r-sub { margin-left: 6px; font-size: .84rem; color: var(--muted); }
+    .badge { flex: 0 0 auto; font-size: .76rem; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; }
+    .meta { flex: 0 0 auto; font-size: .8rem; font-weight: 500; color: var(--muted); }
+    .awards li .meta { margin-left: 4px; }
+    .links { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 28px; }
+    .links a { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 600; color: var(--accent-ink); text-decoration: none; }
+    .links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .links svg { width: 16px; height: 16px; flex: 0 0 auto; }
+
+    /* 화면 높이가 낮으면 왼쪽 고정을 풀어 아래 내용까지 스크롤로 볼 수 있게 */
+    @media (max-height: 900px) { .left { position: static; } }
+
+    /* 포트폴리오: 세로로 쌓고, 이미지 왼쪽 + 설명 오른쪽 */
+    .works { grid-template-columns: 1fr; }
+    .work { grid-template-columns: 340px 1fr; column-gap: 20px; align-items: start; }
+    .work .shot { grid-column: 1; grid-row: 1 / span 6; height: auto; aspect-ratio: 1200 / 780; object-fit: contain; margin-bottom: 0; }
+    .work > :not(.shot) { grid-column: 2; }
+    .work .role { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; align-items: start; font-size: .86rem; margin-top: 2px; }
+    .work .role b { color: var(--ink); margin: 0; }
+    .work .role .bar { display: inline-block; width: 1px; height: 1em; margin-top: .3em; background: var(--line); }
+    .work .role ul { list-style: none; display: grid; gap: 1px; color: var(--muted); }
+    .work .role li::before { content: "· "; color: var(--accent); font-weight: 700; }
+    .files[hidden] { display: none; }
+    @media (max-width: 860px) {
+      .work { grid-template-columns: 1fr; }
+      .work .shot { grid-row: auto; height: auto; width: 100%; }
+      .work > :not(.shot) { grid-column: 1; }
+    }
+
+    .work .role-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .work .role-row .files-toggle { margin-top: 0; flex: 0 0 auto; }
+    .work .files { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+
+    .work-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .work-title .year { flex: 0 0 auto; font-size: .84rem; font-weight: 600; color: var(--muted); }
+
+    /* 이 페이지에 대해 */
+    .about-wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px 32px; }
+    .about { border-top: 1px dashed #c7d1e3; padding-top: 12px; }
+    .about-h { font-size: inherit; }
+    .about-toggle { background: none; border: none; padding: 4px 0; font: inherit; font-size: .86rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .about-toggle:hover { color: var(--accent-ink); }
+    .about-toggle[aria-expanded="true"] .chev-s { display: inline-block; transform: rotate(180deg); }
+    .about-dl { display: grid; gap: 6px; margin-top: 8px; font-size: .88rem; }
+    .about-dl > div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; }
+    .about-dl dt { font-weight: 700; color: var(--ink); }
+    .about-dl dd { color: var(--muted); }
+    @media (max-width: 860px) { .about-wrap { padding: 0 16px 32px; } .about-dl > div { grid-template-columns: 1fr; gap: 0; } }
+
+    /* 움직임 끄기 버튼 */
+    .motion-toggle {
+      margin-left: auto;
+      font: inherit; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: .72rem; font-weight: 700;
+      color: var(--muted); background: var(--card);
+      border: 1px solid var(--line); border-radius: 999px;
+      padding: 1px 9px; cursor: pointer;
+    }
+    .motion-toggle:hover { color: var(--accent-ink); border-color: var(--accent); }
+    .motion-toggle:focus { outline: none; }
+    .motion-toggle:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .motion-toggle[aria-pressed="true"] { color: #fff; background: var(--ink); border-color: var(--ink); }
+    .motion-toggle[aria-pressed="true"]::before { content: "✓ "; }
+    html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+      transition: none !important; animation: none !important; scroll-behavior: auto !important;
+    }
+
+    /* 페이지 전환 페이드 */
+    .page:not([hidden]) { animation: pagefade .2s ease; }
+    @keyframes pagefade { from { opacity: 0; } to { opacity: 1; } }
+
+    .evidence { display: inline-flex; align-items: center; gap: 10px; margin-top: 8px; text-decoration: none; color: var(--muted); font-size: .82rem; }
+    .evidence img { width: 180px; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+    .evidence:hover span { color: var(--accent-ink); text-decoration: underline; }
+
+    /* ── 키보드 초점 표시 ──────────────────── */
+    a:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+    /* ── 움직임 줄이기 설정 존중 ───────────── */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+
+    /* ── 좁은 화면 ─────────────────────────── */
+    /* ── 과제 8: 공개·비공개 경계 ─────────── */
+    .gate-wrap { max-width: 1200px; margin: 8px auto 0; padding: 0 32px 24px; }
+    .gate-line {
+      display: flex; align-items: center; gap: 12px;
+      font-family: var(--mono); font-size: .72rem; font-weight: 700; color: var(--muted);
+      letter-spacing: .04em;
+    }
+    .gate-line::before, .gate-line::after { content: ""; flex: 1; border-top: 2px dashed #b9c5dc; }
+    .gate { margin-top: 12px; }
+    .gate .titlebar .lock-tag {
+      margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
+      color: var(--accent-ink); font-weight: 700;
+    }
+    .gate .titlebar .lock-tag svg { width: 12px; height: 12px; }
+    .gate-body {
+      display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center;
+      padding: 18px 22px;
+    }
+    .gate-icon {
+      width: 46px; height: 46px; border-radius: 12px;
+      display: grid; place-items: center;
+      background: var(--accent-soft); color: var(--accent);
+    }
+    .gate-icon svg { width: 22px; height: 22px; }
+    .gate h2 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+    .gate p { font-size: .88rem; color: var(--muted); }
+    .gate-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--accent); color: #fff;
+      border-radius: 999px; padding: 9px 18px;
+      font-size: .9rem; font-weight: 800; text-decoration: none; white-space: nowrap;
+    }
+    .gate-btn:hover { background: var(--accent-ink); }
+    .gate-btn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+    @media (max-width: 860px) {
+      .gate-wrap { padding: 0 16px 20px; }
+      .gate-body { grid-template-columns: 1fr; gap: 12px; }
+      .gate-btn { justify-self: start; }
+    }
+
+    @media (max-width: 860px) {
+      .wrap { grid-template-columns: 1fr; padding: 16px 16px 40px; gap: 22px; }
+      .left { position: static; }
+      .intro-body { padding: 20px; }
+      .toggle { grid-template-columns: 38px 1fr 30px; gap: 12px; padding: 14px; }
+      .num { width: 38px; height: 38px; }
+      .chev { width: 30px; height: 30px; }
+      .detail { padding: 0 14px 16px; }
+      .works { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="left">
+    <!-- 소개 -->
+    <section class="intro window" aria-labelledby="name">
+      <div class="titlebar">
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span aria-hidden="true">~/kim-suhyun/profile</span>
+        <button class="motion-toggle" type="button" aria-pressed="false" title="페이지의 애니메이션을 끄거나 켭니다">움직임 끄기</button>
+      </div>
+      <div class="intro-body">
+        <div class="head">
+          <img class="photo" src="images/profile.jpg" alt="김수현 증명사진" width="120" height="160">
+          <div>
+            <p class="status">보안 솔루션 엔지니어 지원</p>
+            <h1 id="name">김수현</h1>
+            <p class="meta-line"><span>26살</span><span aria-hidden="true">·</span><span class="mbti">ESTJ</span></p>
+          </div>
+        </div>
+
+        <p class="one-line">계획은 꼼꼼하게, 보안은 단단하게, 끝까지 해내고 기록으로 증명하는 보안 솔루션 엔지니어 지망생.</p>
+
+        <div class="groups">
+          <section class="grp" aria-labelledby="g-contact">
+            <h2 class="grp-title" id="g-contact">연락처</h2>
+            <ul class="links">
+              <li><a href="mailto:popo010517@gmail.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>popo010517@gmail.com</a></li>
+              <li><a href="https://velog.io/@flamee__hyun/posts" target="_blank" rel="noopener noreferrer" title="velog.io/@flamee__hyun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="sr-only">벨로그 </span>@flamee__hyun<span class="sr-only"> (새 창)</span></a></li>
+            </ul>
+          </section>
+          <section class="grp" aria-labelledby="g-edu">
+            <h2 class="grp-title" id="g-edu">학력</h2>
+            <p class="grp-sub">배화여자대학교 학사 · 2025년 2월 졸업</p>
+            <ul class="rows">
+              <li><span class="r-main">SW보안융합학과</span><span class="badge">학점 3.94 / 4.5</span></li>
+              <li><span class="r-main">전공심화 소프트웨어공학과</span><span class="badge">학점 4.03 / 4.5</span></li>
+            </ul>
+          </section>
+          <section class="grp" aria-labelledby="g-work">
+            <h2 class="grp-title" id="g-work">경력</h2>
+            <ul class="rows">
+              <li><span><span class="r-main">LG U+ 인공지능팀</span><span class="r-sub">데이터 라벨링</span></span><span class="meta">2024.08 ~ 2024.10</span></li>
+              <li><span><span class="r-main">티사이언티픽 기술지원팀</span><span class="r-sub">인턴</span></span><span class="meta">2023.07 ~ 2023.08</span></li>
+            </ul>
+          </section>
+          <section class="grp" aria-labelledby="g-act">
+            <h2 class="grp-title" id="g-act">대외활동</h2>
+            <ul class="rows">
+              <li><span><span class="r-main">서대문 떡잎마을 방범대</span><span class="r-sub">청년 자원봉사</span></span><span class="meta">2024.03 ~ 현재</span></li>
+              <li><span><span class="r-main">전공 동아리 BCC</span><span class="r-sub">단장</span></span><span class="meta">2022.05 ~ 2023.06</span></li>
+              <li><span><span class="r-main">운동 크루 젝트</span><span class="r-sub">크루원</span></span><span class="meta">2022.03 ~ 2023.05</span></li>
+              <li><span><span class="r-main">GS 랄라블라</span><span class="r-sub">매장 부담당</span></span><span class="meta">2019.11 ~ 2022.10</span></li>
+            </ul>
+          </section>
+          <section class="grp" aria-labelledby="g-cert">
+            <h2 class="grp-title" id="g-cert">자격증</h2>
+            <p class="chips"><span class="chip">SQLD</span><span class="chip">정보처리기사 필기</span><span class="chip">운전면허 2종 보통</span></p>
+          </section>
+          <section class="grp" aria-labelledby="g-award">
+            <h2 class="grp-title" id="g-award">수상</h2>
+            <ul class="awards">
+              <li>우등상 <span class="meta">2025</span></li>
+              <li>캡스톤디자인 최우수상 · 인기상 <span class="meta">2023</span></li>
+              <li>현장실습 체험수기 최우수상 <span class="meta">2023</span></li>
+              <li>성적우수장학금 <span class="meta">2022</span></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <div class="right">
+      <div class="page" id="page-1">
+
+      <!-- 장점 -->
+      <section aria-labelledby="strengths-title">
+        <div class="sec-head">
+          <p class="kicker">// WHY ME</p>
+          <h2 id="strengths-title">저를 설명하는 세 단어: 책임감 · 끈기 · 진심</h2>
+          <p class="hint">상황·행동·결과와 근거를 펼쳐 둠. 카드를 누르면 접기 가능</p>
+        </div>
+
+        <div class="cards">
+          <article class="card">
+            <h3>
+              <button class="toggle" type="button" aria-expanded="true" aria-controls="detail-1">
+                <span class="num" aria-hidden="true">01</span>
+                <span>
+                  <span class="title">맡은 일은 끝까지, 책임감</span>
+                  <span class="sub">개발 동아리 단장 · 교내 스터디 대표 · 프로젝트 팀장 2회</span>
+                </span>
+                <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+            </h3>
+            <div class="detail" id="detail-1">
+              <dl class="steps">
+                <div><dt>상황</dt><dd>캡스톤 팀 3명 중 1명이 휴학해 2명만 남은 상황</dd></div>
+                <div><dt>행동</dt><dd>개발·문서·발표를 나눠 맡고, 회의록·격주 보고서로 진행 상황을 공유</dd></div>
+                <div><dt>결과</dt><dd>2명이서 1년 만에 웹사이트 완성·호스팅, 캡스톤디자인 최우수상·인기상 수상(2023)</dd></div>
+              </dl>
+              <p class="proof">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                <span><strong>근거</strong> 캡스톤디자인 최우수상·인기상 상장 2건 · 아래 포트폴리오의 퍼스널 라이프 제안서·명세서</span>
+              </p>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>
+              <button class="toggle" type="button" aria-expanded="true" aria-controls="detail-2">
+                <span class="num" aria-hidden="true">02</span>
+                <span>
+                  <span class="title">떨어져도 다시, 끈기</span>
+                  <span class="sub">두 번 떨어진 SQLD, 세 번째 도전에 합격</span>
+                </span>
+                <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+            </h3>
+            <div class="detail" id="detail-2">
+              <dl class="steps">
+                <div><dt>상황</dt><dd>SQLD 시험에서 두 번 떨어짐</dd></div>
+                <div><dt>행동</dt><dd>월·주·일 목표와 일정표를 다시 세워 공부 시간을 확보하고 재도전</dd></div>
+                <div><dt>결과</dt><dd>불합격 2회 → 세 번째 시험에서 SQLD 합격(2024.06)</dd></div>
+              </dl>
+              <p class="proof">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                <span><strong>근거</strong> SQLD 자격 취득(2024.06)</span>
+              </p>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>
+              <button class="toggle" type="button" aria-expanded="true" aria-controls="detail-3">
+                <span class="num" aria-hidden="true">03</span>
+                <span>
+                  <span class="title">고1부터 한 길로, 컴퓨터를 향한 진심</span>
+                  <span class="sub">고등학교 → SW보안융합학과 → 전공심화 → 지금까지 이어 온 열정</span>
+                </span>
+                <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+            </h3>
+            <div class="detail" id="detail-3">
+              <dl class="steps">
+                <div><dt>상황</dt><dd>고1 때 진로를 고민하던 중 컴퓨터 분야에 관심이 생김</dd></div>
+                <div><dt>행동</dt><dd>컴퓨터 관련 학과를 목표로 정하고 야간 자율학습을 계획적으로 활용해 스스로 진학 준비. 이후 SW보안융합학과·전공심화로 공부를 이어 가고, 졸업 후에도 자격증과 부트캠프로 학습 중</dd></div>
+                <div><dt>결과</dt><dd>학점 3.94 → 4.03으로 상승, 우등상 수상과 함께 졸업(2025), 졸업 후 정보처리기사 필기 합격(2026.09)</dd></div>
+              </dl>
+              <p class="proof">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                <span><strong>근거</strong> 학점 3.94 → 4.03 · 우등상(2025) · 정보처리기사 필기(2026.09)</span>
+              </p>
+              <a class="evidence" href="images/evidence-honor.jpg" target="_blank" rel="noopener">
+                <img src="images/evidence-honor.jpg" alt="우등상 상장 사진 (상장 번호와 학교 직인은 모자이크)" width="1000" height="402" loading="lazy">
+                <span>우등상 상장 · 상장 번호·직인 가림<span class="sr-only"> (새 창에서 크게 보기)</span></span>
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+
+      <!-- 포트폴리오 -->
+      <section aria-labelledby="works-title">
+        <div class="sec-head">
+          <p class="kicker">// PORTFOLIO</p>
+          <h2 id="works-title">포트폴리오</h2>
+          <p class="hint">'자료 보기'를 누르면 파일 목록이 펼쳐지고, 파일을 누르면 새 창에서 열립니다.</p>
+        </div>
+        <div class="works">
+          <article class="work">
+            <img class="shot" src="images/work-kpass.jpg" alt="리디자인한 K-패스 앱 화면 3개: 홈, 카드 정보, 이용내역" width="1200" height="780" loading="lazy">
+            <span class="tool">Figma · 전공심화 졸업 프로젝트</span>
+            <h3 class="work-title"><span>K-패스 앱 UX 리디자인</span><span class="year">2024</span></h3>
+            <div class="role-row">
+            <div class="role"><b>팀장</b><span class="bar" aria-hidden="true"></span>
+              <ul>
+                <li>메인 화면 구성 재배치</li>
+                <li>대중교통 환승 내역 기능 설계</li>
+                <li>도표·시각화로 문제 정리</li>
+                <li>발표 자료 총괄</li>
+              </ul>
+            </div>
+            <button class="files-toggle" type="button" aria-expanded="false" aria-controls="files-kpass">자료 보기 (4) <span class="chev-s" aria-hidden="true">▾</span></button>
+            </div>
+            <ul class="files" id="files-kpass" hidden>
+              <li><span class="kind">FIGMA</span><a href="https://www.figma.com/proto/99J14Ul4stdQY8Odm2CMPQ/K-%ED%8C%A8%EC%8A%A4?node-id=134-208&amp;p=f&amp;scaling=scale-down&amp;content-scaling=fixed&amp;page-id=0%3A1&amp;starting-point-node-id=134%3A208" target="_blank" rel="noopener noreferrer">프로토타입<span class="sr-only"> (새 창)</span></a></li>
+              <li><span class="kind">PDF</span><a href="files/kpass-report.pdf" target="_blank" rel="noopener">최종 산출물<span class="sr-only"> (PDF, 새 창)</span></a></li>
+              <li><span class="kind">PDF</span><a href="files/kpass-presentation.pdf" target="_blank" rel="noopener">발표 자료<span class="sr-only"> (PDF, 새 창)</span></a></li>
+              <li><span class="kind">BLOG</span><a href="https://blog.naver.com/popo0105/224288947905" target="_blank" rel="noopener noreferrer">작업 기록<span class="sr-only"> (새 창)</span></a></li>
+            </ul>
+          </article>
+          <article class="work">
+            <img class="shot" src="images/work-capstone.jpg" alt="실제 구현한 퍼스널 라이프 웹사이트 메인 화면" width="1200" height="780" loading="lazy">
+            <span class="tool">캡스톤디자인 · 웹</span>
+            <h3 class="work-title"><span>퍼스널 라이프: 1인가구 복지정책 공유 웹사이트</span><span class="year">2023</span></h3>
+            <div class="role-row">
+            <div class="role"><b>팀장</b><span class="bar" aria-hidden="true"></span>
+              <ul>
+                <li>일정·역할 분담</li>
+                <li>요구사항 명세서·설계 명세서·기획서의 메인 화면 페이지 설계</li>
+                <li>회의록·격주 보고서로 진행 관리</li>
+                <li>1년간 개발·호스팅, 최우수상·인기상</li>
+              </ul>
+            </div>
+            <button class="files-toggle" type="button" aria-expanded="false" aria-controls="files-capstone">자료 보기 (4) <span class="chev-s" aria-hidden="true">▾</span></button>
+            </div>
+            <ul class="files" id="files-capstone" hidden>
+              <li><span class="kind">PDF</span><a href="files/capstone-proposal.pdf" target="_blank" rel="noopener">최종 제안서<span class="sr-only"> (PDF, 새 창)</span></a></li>
+              <li><span class="kind">PDF</span><a href="files/capstone-requirements.pdf" target="_blank" rel="noopener">요구사항 명세서<span class="sr-only"> (PDF, 새 창)</span></a></li>
+              <li><span class="kind">PDF</span><a href="files/capstone-design-spec.pdf" target="_blank" rel="noopener">설계 명세서<span class="sr-only"> (PDF, 새 창)</span></a></li>
+              <li><span class="kind">BLOG</span><a href="https://blog.naver.com/popo0105/223285505962" target="_blank" rel="noopener noreferrer">작업 기록<span class="sr-only"> (새 창)</span></a></li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+        <button class="next-page" type="button" data-page="2">자기소개서 보기 <span aria-hidden="true">→</span></button>
+      </div>
+
+      <!-- 2페이지: 자기소개서 -->
+      <div class="page" id="page-2" hidden>
+        <section aria-labelledby="essay-title">
+          <div class="sec-head">
+            <p class="kicker">// COVER LETTER</p>
+            <h2 id="essay-title">자기소개서</h2>
+            <p class="hint">질문을 누르면 본문이 펼쳐집니다.</p>
+          </div>
+        <div class="essays" id="essay-list">
+          <article class="card">
+            <h3>
+              <button class="toggle" type="button" aria-expanded="true" aria-controls="essay-1">
+                <span class="num" aria-hidden="true">Q1</span>
+                <span>
+                  <span class="title">자기소개</span>
+                  <span class="sub">계획을 세우고 끝까지 실천하는 사람</span>
+                </span>
+                <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+            </h3>
+            <div class="essay-body" id="essay-1">
+              <p class="lead">저는 계획적으로 목표를 설정하고 이를 실현하기 위해 꾸준히 노력하는 사람입니다.</p>
+              <p>중학생 시절부터 고등학교까지 야간 자율학습에 성실히 참여하며 제가 좋아하고 잘할 수 있는 분야를 탐색했습니다. 그 과정에서 컴퓨터 관련 학과 진학이라는 목표를 세웠고, 이를 이루기 위해 꾸준히 노력했습니다. 대학 진학 후에도 학기별·학년별 목표를 수립하고 실천하며 성장해 왔습니다. 그 결과 성적 우수 장학금을 수상하였으며, 다양한 교내 활동에 참여하며 목표를 향해 한 걸음씩 나아갈 수 있었습니다.</p>
+              <p>또한 다양한 경험을 통해 도전 정신과 책임감을 키웠습니다. 전공 동아리 단장을 맡아 활동을 기획하고 운영하였으며, 3학년 때는 캡스톤디자인 프로젝트 팀장으로서 팀원들과 협력하여 프로젝트를 성공적으로 수행했습니다. 이 과정에서 목표 달성을 위한 책임감과 원활한 소통의 중요성을 배울 수 있었습니다. 전공 외적으로도 한라산 등반, 마라톤, 걷기 대회 등 새로운 도전에 참여하며 끈기와 성취감을 경험하였고, 동물 보호 봉사, 플로깅, 취약계층 지원 활동 등을 통해 나눔의 가치와 공동체 의식을 배울 수 있었습니다.</p>
+              <p>저는 처음 접하는 일에도 두려워하지 않고 적극적으로 도전하며, 목표를 향해 끝까지 노력하는 끈기를 가지고 있습니다. 또한 다양한 경험을 통해 얻은 협업 능력과 책임감을 바탕으로 맡은 업무를 성실하게 수행하고자 합니다. 기본적인 시간 약속과 신뢰를 중요하게 생각하며, 항상 배우는 자세로 꾸준히 성장해 왔습니다. 이러한 태도를 바탕으로 보안 솔루션 엔지니어로서도 지속적으로 학습하며 전문성을 키우고, 회사와 함께 성장하는 엔지니어가 되고 싶습니다.</p>
+            </div>
+          </article>
+          <article class="card">
+            <h3>
+              <button class="toggle" type="button" aria-expanded="false" aria-controls="essay-2">
+                <span class="num" aria-hidden="true">Q2</span>
+                <span>
+                  <span class="title">장단점</span>
+                  <span class="sub">장점은 끈기와 꼼꼼함</span>
+                </span>
+                <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+            </h3>
+            <div class="essay-body" id="essay-2" hidden>
+              <p class="lead">저의 장점은 끈기와 꼼꼼함입니다.</p>
+              <p>문제가 발생했을 때 쉽게 포기하지 않고 원인을 찾기 위해 끝까지 탐구하는 성향이 있습니다. 전공 프로젝트를 진행하면서 예상하지 못한 오류가 발생했을 때 단순히 해결 방법을 찾는 데 그치지 않고 원인을 분석하며 문제를 해결하고자 노력했습니다. 이러한 경험을 통해 문제를 체계적으로 분석하고 해결하는 능력을 키울 수 있었습니다. 또한 맡은 업무는 정확하게 수행하기 위해 세부적인 부분까지 확인하는 습관이 있습니다. 프로젝트 수행 시 일정 관리와 결과물 검토를 꼼꼼하게 진행하며 오류를 최소화하고 완성도를 높이기 위해 노력했습니다. 이러한 성향은 작은 실수도 중요한 영향을 미칠 수 있는 보안 업무에 강점으로 활용될 수 있다고 생각합니다.</p>
+              <p>반면 단점은 업무의 완성도를 높이기 위해 세부적인 부분까지 신경 쓰다 보니 예상보다 많은 시간을 투자하는 경우가 있다는 점입니다. 이를 보완하기 위해 업무의 우선순위를 정하고 일정을 세분화하여 관리하는 습관을 기르고 있습니다. 그 결과 정해진 기한 내에 업무를 수행하면서도 품질을 유지할 수 있도록 개선해 나가고 있습니다.</p>
+            </div>
+          </article>
+          <article class="card">
+            <h3>
+              <button class="toggle" type="button" aria-expanded="false" aria-controls="essay-3">
+                <span class="num" aria-hidden="true">Q3</span>
+                <span>
+                  <span class="title">지원동기</span>
+                  <span class="sub">신뢰할 수 있는 디지털 환경을 만드는 보안 솔루션 엔지니어</span>
+                </span>
+                <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+            </h3>
+            <div class="essay-body" id="essay-3" hidden>
+              <p class="lead">보안 기술을 통해 사람들에게 안전하고 신뢰할 수 있는 디지털 환경을 제공하는 보안 솔루션 엔지니어가 되고 싶어 지원하게 되었습니다.</p>
+              <p>고등학교 1학년 때 컴퓨터에 대한 흥미를 갖게 되었고, 이를 계기로 컴퓨터 관련 학과에 진학하였습니다. 전공 수업과 프로젝트를 수행하며 시스템과 네트워크가 동작하는 원리를 학습하였고, 안정적인 서비스 운영을 위해 보안이 필수적이라는 점을 깨달았습니다. 특히 문제의 원인을 분석하고 해결하는 과정에 흥미를 느끼며 정보보안 분야에 관심을 갖게 되었습니다.</p>
+              <p>보안 솔루션 엔지니어는 다양한 환경에서 발생하는 문제를 분석하고 고객에게 적합한 해결 방안을 제공해야 하는 만큼 지속적인 학습과 원활한 소통 능력이 중요하다고 생각합니다. 저는 새로운 분야를 배우고 경험하며 성장하는 것을 좋아하며, 어떤 일이든 성실함과 책임감을 가지고 끝까지 수행하는 자세를 갖추고 있습니다. 한 브랜드에서 3년 동안 아르바이트를 하며 다양한 고객을 응대하고 예상치 못한 상황에 유연하게 대처하는 능력을 키웠으며, 이를 통해 상대방의 요구를 파악하고 문제를 해결하는 경험을 쌓을 수 있었습니다.</p>
+            </div>
+          </article>
+          <article class="card">
+            <h3>
+              <button class="toggle" type="button" aria-expanded="false" aria-controls="essay-4">
+                <span class="num" aria-hidden="true">Q4</span>
+                <span>
+                  <span class="title">입사 후 다짐과 각오</span>
+                  <span class="sub">고객사와 사용자가 신뢰할 수 있는 보안 솔루션 엔지니어가 되겠습니다</span>
+                </span>
+                <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+              </button>
+            </h3>
+            <div class="essay-body" id="essay-4" hidden>
+              <p class="lead">고객사와 사용자가 신뢰할 수 있는 보안 솔루션 엔지니어가 되겠습니다.</p>
+              <p>저는 성실함과 책임감을 바탕으로 맡은 업무를 끝까지 수행하며 지속적으로 성장하는 인재가 되고자 합니다.</p>
+              <p>전공을 공부하며 문제를 분석하고 해결하는 과정에 흥미를 느꼈으며, 새로운 기술을 배우고 적용하는 것에 보람을 느껴왔습니다. 또한 꼼꼼한 성격을 바탕으로 작은 부분까지 확인하며 업무의 정확성을 높이기 위해 노력해 왔습니다. 이러한 강점은 보안 솔루션을 이해하고 운영하며 발생하는 문제를 분석하고 해결해야 하는 보안 솔루션 엔지니어 직무에도 도움이 될 것이라고 생각합니다.</p>
+              <p>저는 새로운 환경에 빠르게 적응하기 위해 적극적으로 질문하고, 배운 내용을 기록하며 체계적으로 습득하는 습관을 가지고 있습니다. 실제로 전공 외 분야의 아르바이트와 다양한 활동에서도 업무를 빠르게 익히고 책임감 있게 수행하여 정규직 전환 제안을 받은 경험이 있습니다. 이를 통해 새로운 분야에서도 꾸준히 배우고 성장할 수 있다는 자신감을 갖게 되었습니다.</p>
+              <p>입사 후에는 회사의 보안 솔루션과 관련 기술을 적극적으로 학습하며 전문성을 키우고, 맡은 업무를 성실하게 수행하는 엔지니어가 되겠습니다. 나아가 고객의 요구를 정확하게 이해하고 최적의 해결 방안을 제시할 수 있는 보안 솔루션 엔지니어로 성장하여 회사와 함께 발전하는 인재가 되고 싶습니다.</p>
+            </div>
+          </article>
+        </div>
+        </section>
+        <button class="next-page" type="button" data-page="1"><span aria-hidden="true">←</span> 소개로 돌아가기</button>
+      </div>
+      <nav class="pager pager-bottom" aria-label="페이지 이동">
+        <button class="dot" type="button" data-page="1" aria-label="1페이지: 소개와 포트폴리오" aria-current="page"></button>
+        <button class="dot" type="button" data-page="2" aria-label="2페이지: 자기소개서"></button>
+      </nav>
+    </div>
+  </main>
+
+  <!-- 과제 8: 여기부터 비공개 영역 (공개 내용은 위까지) -->
+  <section class="gate-wrap" aria-labelledby="gate-title">
+    <p class="gate-line">여기까지 공개 · 여기부터 비공개</p>
+    <div class="window gate">
+      <div class="titlebar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span aria-hidden="true">~/private</span><span class="lock-tag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>LOCKED</span></div>
+      <div class="gate-body">
+        <span class="gate-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+        <div>
+          <p class="kicker">// PRIVATE · 본인 전용</p>
+          <h2 id="gate-title">비공개 영역</h2>
+          <p>패스키로 인증한 본인만 열 수 있어요. 비밀번호는 쓰지 않으며, 이 페이지에는 비공개 내용이 들어 있지 않아요.</p>
+        </div>
+        <a class="gate-btn" href="/private">비공개 영역으로 <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="about-wrap">
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title" class="about-h">
+        <button class="about-toggle" type="button" aria-expanded="false" aria-controls="about-body">이 페이지에 대해 <span class="chev-s" aria-hidden="true">▾</span></button>
+      </h2>
+      <div class="about-body" id="about-body" hidden>
+        <dl class="about-dl">
+          <div><dt>대상</dt><dd>보안 솔루션 엔지니어로 함께할 사람을 찾고 계신 회사의 인사 담당자와 면접관</dd></div>
+          <div><dt>목적</dt><dd>포트폴리오와 지금까지 해 온 경험, 자기소개를 한곳에 모아 저를 종합적으로 보여 드리기 위해 만들었습니다.</dd></div>
+          <div><dt>공개한 정보</dt><dd>학력(대학교·전공·학점), 나이, 연락용 이메일, 경력·대외활동</dd></div>
+          <div><dt>공개하지 않은 정보</dt><dd>생년월일, 휴대폰 번호, 사는 곳, 초·중·고등학교, 취미</dd></div>
+        </dl>
+      </div>
+    </section>
+  </footer>
+
+  <script>
+    document.querySelectorAll('button[aria-controls]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var expanded = btn.getAttribute('aria-expanded') === 'true';
+        var detail = document.getElementById(btn.getAttribute('aria-controls'));
+        btn.setAttribute('aria-expanded', String(!expanded));
+        detail.hidden = expanded;
+      });
+    });
+
+    function showPage(n, focus) {
+      document.getElementById('page-1').hidden = n !== '1';
+      document.getElementById('page-2').hidden = n !== '2';
+      document.querySelectorAll('.dot').forEach(function (d) {
+        if (d.dataset.page === n) d.setAttribute('aria-current', 'page');
+        else d.removeAttribute('aria-current');
+      });
+        if (focus) {
+        history.replaceState(null, '', n === '2' ? '#cover-letter' : location.pathname + location.search);
+        var h = document.getElementById(n === '2' ? 'essay-title' : 'strengths-title');
+        h.setAttribute('tabindex', '-1');
+        h.focus({ preventScroll: true });
+        document.querySelector('.right').scrollIntoView({ block: 'start' });
+      }
+    }
+    document.querySelectorAll('[data-page]').forEach(function (b) {
+      b.addEventListener('click', function () { showPage(b.dataset.page, true); });
+    });
+    if (location.hash === '#cover-letter') showPage('2', false);
+
+    var mt = document.querySelector('.motion-toggle');
+    var root = document.documentElement;
+    function setMotion(off, save) {
+      root.classList.toggle('reduce-motion', off);
+      mt.setAttribute('aria-pressed', String(off));
+      if (save) { try { localStorage.setItem('reduceMotion', off ? '1' : '0'); } catch (e) {} }
+    }
+    var saved = null;
+    try { saved = localStorage.getItem('reduceMotion'); } catch (e) {}
+    setMotion(saved === null ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : saved === '1', false);
+    mt.addEventListener('click', function () { setMotion(mt.getAttribute('aria-pressed') !== 'true', true); });
+  </script>
+</body>
+</html>
