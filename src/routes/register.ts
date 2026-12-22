@@ -132,7 +132,7 @@ register.post('/verify', async (c) => {
     ));
   await env.DB.batch(stmts);
 
-  if (!row.user_id) await createSession(c, userId);
+  if (!row.user_id) await createSession(c, userId, credential.id);
   return c.json({
     ok: true,
     user: { id: userId, displayName: row.display_name ?? session?.displayName },

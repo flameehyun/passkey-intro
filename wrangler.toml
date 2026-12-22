@@ -20,6 +20,7 @@ RP_ID = "localhost"
 RP_NAME = "김수현 소개 페이지"
 ORIGIN = "http://localhost:8787"
 REGISTRATION_OPEN = "true"
+AUTH_RATE_LIMIT = "80"   # 자동 검증이 1분에 요청을 많이 보내서 로컬은 넉넉하게
 
 # ── 배포용 (npm run deploy) ────────────────────────────────
 # scripts/deploy.mjs 가 database_id, RP_ID, ORIGIN 을 채운다.
@@ -38,3 +39,24 @@ RP_ID = "passkey-intro.flameehyun.workers.dev"
 RP_NAME = "김수현 소개 페이지"
 ORIGIN = "https://passkey-intro.flameehyun.workers.dev"
 REGISTRATION_OPEN = "false"
+AUTH_RATE_LIMIT = "30"
+
+# ── 시험용 배포 (npm run deploy:test) ─────────────────────
+# 실제 주소와 똑같은 코드를 다른 주소·다른 DB에 올려 자동 검증을 HTTPS에서 돌린다.
+# 실제 계정(본인·테스터)과 자료는 건드리지 않는다.
+[env.test]
+name = "passkey-intro-test"
+workers_dev = true
+
+[[env.test.d1_databases]]
+binding = "DB"
+database_name = "passkey-intro-test"
+database_id = "08fbd3c9-3c22-4a4c-81e0-4e228269354c"
+migrations_dir = "migrations"
+
+[env.test.vars]
+RP_ID = "passkey-intro-test.flameehyun.workers.dev"
+RP_NAME = "김수현 소개 페이지 (시험용)"
+ORIGIN = "https://passkey-intro-test.flameehyun.workers.dev"
+REGISTRATION_OPEN = "true"
+AUTH_RATE_LIMIT = "80"

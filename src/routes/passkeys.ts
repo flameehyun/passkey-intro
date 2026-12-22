@@ -42,8 +42,13 @@ passkeys.delete('/:id', async (c) => {
   const n = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM credentials WHERE user_id = ?').bind(me.id).first<{ n: number }>();
   if ((n?.n ?? 0) <= 1) return fail(c, 409, 'last_passkey');
 
-  await c.env.DB.prepare('DELETE FROM credentials WHERE id = ? AND user_id = ?').bind(id, me.id).run();
-  return c.json({ ok: true, remaining: (n!.n - 1) });
+  // 패스키를 지우면, 그 패스키로 열어 둔 다른 세션(다른 기기·브라우저)도 함께 끝낸다.
+  // 지금 이 요청을 보낸 세션은 남겨 둔다.
+  const res = await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM credentials WHERE id = ? AND user_id = ?').bind(id, me.id),
+    c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND credential_id = ? AND id_hash != ?').bind(me.id, id, me.idHash),
+  ]);
+  return c.json({ ok: true, remaining: n!.n - 1, endedSessions: res[1].meta.changes ?? 0 });
 });
 
 export default passkeys;

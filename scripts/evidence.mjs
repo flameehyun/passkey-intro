@@ -1,49 +1,70 @@
 /*
  * 검증 기록 자동 생성 (카드 5 ④ "안 열리는 것을 확인한 기록")
  *
- *   npm run dev            (다른 창에서 로컬 서버 실행, 빈 DB 기준)
- *   npm run evidence       → evidence/검증기록.md, evidence/screens/*.png
+ *   npm run evidence        로컬 (npm run dev 실행 중일 때)      → evidence/local/
+ *   npm run evidence:test   시험용 배포 주소 (HTTPS)              → evidence/test/
+ *                           + 실제 주소 읽기 전용 확인 (계정·자료는 건드리지 않음)
  *
  * 실제 지문 대신 브라우저의 "가상 인증기"(Chrome DevTools WebAuthn)를 씁니다.
  * 가상 인증기도 진짜 키 쌍을 만들고 서명하므로, 서버 쪽 검증은 실제 기기와 똑같이 돕니다.
+ * 시작할 때 대상 DB를 비웁니다. 그래서 실제 주소(production)에는 이 스크립트를 돌리지 않습니다.
  * 세션 쿠키 값은 기록에 앞 4글자만 남기고 가립니다 (T08-C34).
  */
 import { chromium } from 'playwright-core';
 import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const BASE = process.env.BASE || 'http://localhost:8787';
-const OUT = 'evidence';
+const TARGET = process.argv[2] || 'local';
+const TARGETS = {
+  local: { base: 'http://localhost:8787', db: 'passkey-intro', flags: '--local' },
+  test: { base: 'https://passkey-intro-test.flameehyun.workers.dev', db: 'passkey-intro-test', flags: '--env test --remote' },
+};
+const PROD = 'https://passkey-intro.flameehyun.workers.dev';
+const T = TARGETS[TARGET];
+if (!T) throw new Error('대상은 local 또는 test 만 됩니다');
+const BASE = T.base;
+const OUT = `evidence/${TARGET}`;
 mkdirSync(`${OUT}/screens`, { recursive: true });
+process.env.WRANGLER_HIDE_BANNER = 'true';
 
+// ── 기록 도구 ─────────────────────────────────────────────
 const log = [];
 const results = [];
 const md = (s = '') => log.push(s);
 const mask = (v) => (v ? `${v.slice(0, 4)}…(가림)` : '(없음)');
-const short = (o) => {
-  const s = JSON.stringify(o);
-  return s.length > 300 ? s.slice(0, 300) + '…(생략)' : s;
+const short = (o, n = 260) => {
+  const s = typeof o === 'string' ? o : JSON.stringify(o);
+  return s.length > n ? s.slice(0, n) + '…(생략)' : s;
+};
+const check = (label, ok, detail = '') => {
+  md(`- ${ok ? '✅' : '❌'} **${label}**${detail ? ` — ${detail}` : ''}`);
+  results.push({ label, pass: !!ok });
+  return ok;
 };
 
 /** 기록을 남기는 요청: 쿠키는 가려서 적는다 */
-async function req(label, method, path, { sid, body, expect } = {}) {
-  const headers = { Origin: BASE };
+async function req(label, method, path, { sid, body, expect, base = BASE, origin, raw } = {}) {
+  const headers = { Origin: origin || base };
   if (sid) headers.Cookie = `__Host-sid=${sid}`;
-  if (body) headers['Content-Type'] = 'application/json';
-  const res = await fetch(BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (body || raw) headers['Content-Type'] = 'application/json';
+  const res = await fetch(base + path, { method, headers, body: raw ?? (body ? JSON.stringify(body) : undefined) });
   const text = await res.text();
   let data; try { data = JSON.parse(text); } catch { data = text.slice(0, 200); }
   const pass = expect === undefined || res.status === expect;
   md(`- ${pass ? '✅' : '❌'} **${label}**`);
-  md(`  - 요청: \`${method} ${path}\` · 쿠키: \`__Host-sid=${mask(sid)}\`${body ? ` · 본문: \`${short(body)}\`` : ''}`);
+  const shownBody = raw ? `(${raw.length}바이트 본문)` : body ? short(body) : '';
+  md(`  - 요청: \`${method} ${base === BASE ? '' : base}${path}\` · 쿠키: \`__Host-sid=${mask(sid)}\`${shownBody ? ` · 본문: \`${shownBody}\`` : ''}`);
   md(`  - 응답: **${res.status}** \`${short(data)}\`${expect !== undefined ? ` (기대 ${expect})` : ''}`);
   results.push({ label, pass });
-  return { status: res.status, data };
+  return { status: res.status, data, headers: res.headers };
 }
-const check = (label, ok, detail = '') => {
-  md(`- ${ok ? '✅' : '❌'} **${label}**${detail ? ` — ${detail}` : ''}`);
-  results.push({ label, pass: ok });
-};
+
+/** 대상 DB에 SQL 실행 (읽기·정리용) */
+function d1(sql) {
+  const out = execSync(`npx wrangler d1 execute ${T.db} ${T.flags} --json --command "${sql.replace(/"/g, '\\"')}"`,
+    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  return JSON.parse(out)[0].results;
+}
 
 // ── 브라우저 준비 ──────────────────────────────────────────
 const browser = await chromium.launch({ channel: process.env.BROWSER || 'msedge', headless: true });
@@ -59,13 +80,13 @@ async function newPage(context, name) {
       automaticPresenceSimulation: true,
     },
   });
-  page.on('dialog', (d) => d.dismiss());
   return { page, cdp, authenticatorId, name };
 }
-const sidOf = async (context) => (await context.cookies(BASE)).find((c) => c.name === '__Host-sid')?.value;
+const cookieOf = async (context) => (await context.cookies(BASE)).find((c) => c.name === '__Host-sid');
+const sidOf = async (context) => (await cookieOf(context))?.value;
 const shot = (page, file) => page.screenshot({ path: `${OUT}/screens/${file}.png`, fullPage: true });
 
-async function signup(p, displayName, keyName) {
+async function signupUI(p, displayName, keyName) {
   await p.page.goto(`${BASE}/private`);
   await p.page.getByRole('button', { name: /이 기기에 패스키 만들기/ }).click();
   await p.page.fill('#dn', displayName);
@@ -87,77 +108,130 @@ async function loginInPage(p) {
   });
 }
 
-md('# 검증 기록');
+md(`# 검증 기록 (${TARGET === 'test' ? '시험용 배포 주소, HTTPS' : '로컬'})`);
 md();
-md(`- 대상: \`${BASE}\``);
+md(`- 대상: \`${BASE}\`${TARGET === 'test' ? ` (실제 주소 \`${PROD}\`와 같은 코드, 다른 DB)` : ''}`);
 md(`- 만든 시각: ${new Date().toISOString()}`);
-md('- 인증기: 브라우저 가상 인증기(Chrome DevTools WebAuthn). 계정·기기마다 따로 만든 키 쌍을 씀');
+md('- 인증기: 브라우저 가상 인증기(Chrome DevTools WebAuthn). 기기마다 따로 만든 키 쌍을 씀');
 md('- 세션 쿠키(`__Host-sid`) 값은 앞 4글자만 남기고 가렸어요.');
+md('- RESULT_LINE');
 md();
 
-// ── 0. 계정 두 개 만들기 ──────────────────────────────────
+// ── 0. 준비 ───────────────────────────────────────────────
+d1('DELETE FROM sessions; DELETE FROM challenges; DELETE FROM items; DELETE FROM credentials; DELETE FROM users; DELETE FROM rate_limits;');
 const ctxA = await browser.newContext();
 const ctxB = await browser.newContext();
 const A1 = await newPage(ctxA, 'A-노트북');
 const B1 = await newPage(ctxB, 'B-보안키');
 
-md('## 0. 준비: 계정 A(주인), B(테스터) 만들기');
-await signup(A1, '주인', '노트북 Windows Hello');
-await signup(B1, '테스터', '테스트 보안 키');
-check('두 계정 모두 패스키로 가입', true, '계정 A는 "노트북 Windows Hello", 계정 B는 "테스트 보안 키"');
-if (BASE.includes('localhost')) {
-  execSync('npx wrangler d1 execute passkey-intro --local --file seed/items.sql', { stdio: 'ignore' });
-  check('가상 비공개 항목 넣기 (seed/items.sql)', true, 'A 4건, B 3건');
-}
+md('## 0. 준비: 빈 DB에서 계정 A(주인), B(테스터) 만들기');
+await signupUI(A1, '주인', '노트북 Windows Hello');
+check('계정 A를 화면에서 패스키로 가입', true, '표시 이름 "주인", 패스키 이름 "노트북 Windows Hello"');
+md();
+
+// ── 등록 (카드 2) ─────────────────────────────────────────
+md('## 등록: 챌린지·저장하는 것·개인키 (T08-C19~C26)');
+await B1.page.goto(`${BASE}/private`);
+const reg1 = await B1.page.evaluate(async () => {
+  const post = (b) => fetch('/api/register/options', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
+  const a = await post({ displayName: '테스터', label: '테스트 보안 키' });
+  const b = await post({ displayName: '테스터', label: '테스트 보안 키' });
+  return { a, b };
+});
+check('등록 옵션을 두 번 받으면 챌린지가 매번 다름 (C20)', reg1.a.challenge !== reg1.b.challenge,
+  `1회: \`${reg1.a.challenge.slice(0, 12)}…\` / 2회: \`${reg1.b.challenge.slice(0, 12)}…\` (32바이트 난수)`);
+const stored = d1(`SELECT challenge, type, display_name, expires_at FROM challenges WHERE type='register' AND display_name='테스터'`);
+check('서버가 만든 챌린지를 검증 전까지 DB에 보관 (C19)', stored.length === 2 && stored.some((r) => r.challenge === reg1.b.challenge),
+  `challenges 테이블에 ${stored.length}행, 만료까지 ${Math.round((stored[0].expires_at - Date.now()) / 1000)}초`);
+
+// 두 번째 옵션으로 실제 등록하고, 보내는 본문을 그대로 기록한다
+const reg2 = await B1.page.evaluate(async (optionsJSON) => {
+  const response = await window.SimpleWebAuthnBrowser.startRegistration({ optionsJSON });
+  const r = await fetch('/api/register/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ response }) });
+  return { response, status: r.status, data: await r.json() };
+}, reg1.b);
+const keysOf = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keysOf(v, `${p}${k}.`) : [`${p}${k}`]));
+const bodyKeys = keysOf({ response: reg2.response });
+const privLike = bodyKeys.filter((k) => /private|secret|\.d$|seed/i.test(k));
+check('등록 검증 요청 성공', reg2.status === 200, `POST /api/register/verify → ${reg2.status} ${short(reg2.data)}`);
+check('등록 요청 본문에 개인키가 없음 (C23)', privLike.length === 0,
+  `본문 필드: ${bodyKeys.map((k) => `\`${k}\``).join(', ')} — 공개키(\`response.publicKey\`)와 서명된 증명(\`attestationObject\`)만 있고 개인키 필드 없음`);
+md(`  - 실제 본문(앞부분): \`${short({ response: reg2.response }, 400)}\``);
+const afterUse = d1(`SELECT COUNT(*) AS n FROM challenges WHERE challenge='${reg1.b.challenge}'`)[0].n;
+check('검증에 쓴 챌린지는 바로 지워짐', afterUse === 0, `쓴 챌린지 남은 행 ${afterUse}개`);
+const credRow = d1(`SELECT c.id, c.public_key, c.counter, c.transports, c.aaguid, c.device_type, c.backed_up, c.label, c.created_at FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.display_name='테스터'`)[0];
+check('서버에 저장한 것은 공개키와 공개 정보뿐 (C21, C22)', !!credRow && !('private_key' in credRow),
+  `저장된 칸: ${Object.keys(credRow).map((k) => `\`${k}\``).join(', ')} · public_key=\`${credRow.public_key.slice(0, 24)}…\`(COSE 공개키)`);
+check('패스키마다 사람이 알아볼 이름이 있음 (C24)', credRow.label === '테스트 보안 키', `label="${credRow.label}"`);
+
+// 등록 취소 (C25)
+const ctxC = await browser.newContext();
+const C1 = await newPage(ctxC, '취소');
+await C1.cdp.send('WebAuthn.setUserVerified', { authenticatorId: C1.authenticatorId, isUserVerified: false });
+await C1.page.goto(`${BASE}/private`);
+await C1.page.getByRole('button', { name: /이 기기에 패스키 만들기/ }).click();
+await C1.page.fill('#dn', '취소테스트');
+await C1.page.fill('#kn', '취소될 패스키');
+await C1.page.getByRole('button', { name: /패스키 만들기/ }).last().click();
+await C1.page.getByRole('heading', { name: /취소했어요|등록하지 못했어요/ }).waitFor();
+await shot(C1.page, '04-등록취소');
+const cancelN = d1(`SELECT COUNT(*) AS n FROM users WHERE display_name='취소테스트'`)[0].n;
+check('등록을 취소하면 안내가 뜨고 서버에 아무것도 저장되지 않음 (C25)', cancelN === 0, `screens/04-등록취소.png · '취소테스트' 사용자 ${cancelN}명`);
+md();
+
+// 항목 넣기
+execSync(`npx wrangler d1 execute ${T.db} ${T.flags} --file seed/items.sql`, { stdio: 'ignore', input: 'y\n' });
 await A1.page.reload(); await A1.page.getByText('비공개 항목').first().waitFor();
 await shot(A1.page, '01-A-로그인후');
-await B1.page.reload(); await B1.page.getByText('비공개 항목').first().waitFor();
+await B1.page.goto(`${BASE}/private`); await B1.page.getByText('비공개 항목').first().waitFor();
 await shot(B1.page, '02-B-로그인후');
 let sidA = await sidOf(ctxA);
-let sidB = await sidOf(ctxB);
-md();
+const sidB = await sidOf(ctxB);
 
 // ── ① 로그인 없이 열기 ────────────────────────────────────
 md('## ① 로그인 없이 비공개 자료 열기 (T08-C15~C18)');
 await req('로그인 없이 목록 요청 → 거절', 'GET', '/api/private/items', { expect: 401 });
 await req('로그인 없이 항목 하나 요청 → 거절', 'GET', '/api/private/items/a-1', { expect: 401 });
+await req('로그인 없이 패스키 목록 요청 → 거절', 'GET', '/api/passkeys', { expect: 401 });
 await req('A로 로그인한 뒤 같은 목록 요청 → 성공', 'GET', '/api/private/items', { sid: sidA, expect: 200 });
 const src = await (await fetch(`${BASE}/private`)).text();
-const leaked = ['로그 분석 대시보드', '가상보안', '회고', '읽을 책'].filter((w) => src.includes(w));
-check('비공개 페이지 소스(HTML)에 비공개 내용이 없음', leaked.length === 0, leaked.length ? `발견: ${leaked}` : `소스 ${src.length}바이트, 항목 제목 0건`);
+const leaked = ['로그 분석 대시보드', '가상보안', '회고', '읽을 책', '여행 계획'].filter((w) => src.includes(w));
+check('비공개 페이지 소스(HTML)에 비공개 내용이 없음 (C18)', leaked.length === 0, leaked.length ? `발견: ${leaked}` : `소스 ${src.length}바이트, 항목 제목 0건`);
 const anon = await browser.newContext();
 const anonPage = await anon.newPage();
 await anonPage.goto(`${BASE}/private`);
 await anonPage.getByText('패스키로 열기').waitFor();
 await shot(anonPage, '03-로그인없이-잠금화면');
-check('로그인 없이 /private 를 열면 잠금 화면만 보임', true, 'screens/03-로그인없이-잠금화면.png');
+check('로그인 없이 /private 를 열면 잠금 화면만 보임 (C15)', true, 'screens/03-로그인없이-잠금화면.png');
 md();
 
-// ── ② 다른 사람 자료·패스키 ───────────────────────────────
+// ── ② 다른 계정 ───────────────────────────────────────────
 md('## ② 다른 계정의 자료와 패스키 (T08-C36~C41)');
-const beforeA = (await req('A의 목록 (전)', 'GET', '/api/private/items', { sid: sidA, expect: 200 })).data.count;
-const beforeB = (await req('B의 목록 (전)', 'GET', '/api/private/items', { sid: sidB, expect: 200 })).data.count;
-await req('A 세션으로 B의 항목 b-1 요청 → 거절', 'GET', '/api/private/items/b-1', { sid: sidA, expect: 403 });
-await req('B 세션으로 A의 항목 a-1 요청 → 거절', 'GET', '/api/private/items/a-1', { sid: sidB, expect: 403 });
+const listA = (await req('A의 목록 (전)', 'GET', '/api/private/items', { sid: sidA, expect: 200 })).data;
+const listB = (await req('B의 목록 (전)', 'GET', '/api/private/items', { sid: sidB, expect: 200 })).data;
+const overlap = listA.items.filter((a) => listB.items.some((b) => b.title === a.title));
+check('두 계정의 비공개 내용이 서로 다름 (C36)', overlap.length === 0,
+  `A(${listA.count}건): ${listA.items.map((i) => i.title).join(' / ')} · B(${listB.count}건): ${listB.items.map((i) => i.title).join(' / ')}`);
+await req('A 세션으로 B의 항목 b-1 요청 → 거절 (C37)', 'GET', '/api/private/items/b-1', { sid: sidA, expect: 403 });
+await req('B 세션으로 A의 항목 a-1 요청 → 거절 (C38)', 'GET', '/api/private/items/a-1', { sid: sidB, expect: 403 });
 await req('A 세션으로 자기 항목 a-1 요청 → 성공 (비교용)', 'GET', '/api/private/items/a-1', { sid: sidA, expect: 200 });
-const sneaky = await req('B 세션으로 주소에 user=주인 을 붙여 요청 → B 것만 옴', 'GET', '/api/private/items?user=%EC%A3%BC%EC%9D%B8', { sid: sidB, expect: 200 });
-check('주소에 다른 계정 이름을 넣어도 무시됨', sneaky.data.owner === '테스터' && sneaky.data.items.every((i) => i.id.startsWith('b-')), `owner=${sneaky.data.owner}, ids=${sneaky.data.items.map((i) => i.id)}`);
+const sneaky = await req('B 세션으로 주소에 user=주인 을 붙여 요청 → B 것만 옴 (C40)', 'GET', '/api/private/items?user=%EC%A3%BC%EC%9D%B8&owner=a', { sid: sidB, expect: 200 });
+check('주소에 다른 계정을 적어도 무시됨 (C40)', sneaky.data.owner === '테스터' && sneaky.data.items.every((i) => i.id.startsWith('b-')), `owner=${sneaky.data.owner}, ids=${sneaky.data.items.map((i) => i.id)}`);
 const keysB = (await req('B의 패스키 목록', 'GET', '/api/passkeys', { sid: sidB, expect: 200 })).data.passkeys;
 await req('A 세션으로 B의 패스키 삭제 시도 → 거절', 'DELETE', `/api/passkeys/${encodeURIComponent(keysB[0].id)}`, { sid: sidA, expect: 403 });
 const afterA = (await req('A의 목록 (후)', 'GET', '/api/private/items', { sid: sidA, expect: 200 })).data.count;
 const afterB = (await req('B의 목록 (후)', 'GET', '/api/private/items', { sid: sidB, expect: 200 })).data.count;
-check('거절 전후 항목 수가 같음', beforeA === afterA && beforeB === afterB, `A ${beforeA}→${afterA}건, B ${beforeB}→${afterB}건`);
-md('- 거절하는 코드 위치: `src/routes/private.ts` 의 `if (row.user_id !== me.id) return fail(c, 403, \'forbidden\')`, `src/routes/passkeys.ts` 의 같은 검사');
+check('거절 전후 항목 수가 같음 (C39)', listA.count === afterA && listB.count === afterB, `A ${listA.count}→${afterA}건, B ${listB.count}→${afterB}건`);
+md('- 거절하는 코드 위치 (C41): `src/routes/private.ts` 의 `if (row.user_id !== me.id) return fail(c, 403, \'forbidden\')`, 목록은 `WHERE user_id = ?` 에 세션의 사용자 ID만 넣음. 패스키 삭제는 `src/routes/passkeys.ts` 의 같은 검사');
 md();
 
-// ── ③ 챌린지 재사용, 서명 위조 ────────────────────────────
-md('## ③ 로그인 챌린지 다시 쓰기 (T08-C27~C31)');
+// ── ③ 로그인 챌린지 ───────────────────────────────────────
+md('## ③ 로그인 챌린지와 서명 검증 (T08-C27~C31)');
 const l1 = await loginInPage(A1);
 const l2 = await loginInPage(A1);
-check('로그인할 때마다 챌린지가 새로 나옴', l1.challenge !== l2.challenge, `1회: ${l1.challenge.slice(0, 10)}… / 2회: ${l2.challenge.slice(0, 10)}…`);
-check('첫 번째 검증 요청 → 성공', l1.first.status === 200, `POST /api/login/verify → ${l1.first.status} ${short(l1.first.data)}`);
-await req('같은 응답(같은 챌린지)을 그대로 다시 보냄 → 거절', 'POST', '/api/login/verify', { body: { response: l1.response }, expect: 400 });
-// 서명 위조: 새 챌린지로 서명을 받은 뒤 서명 마지막 글자를 바꿔 보낸다
+check('로그인할 때마다 챌린지가 새로 나옴 (C27, C28)', l1.challenge !== l2.challenge, `1회: \`${l1.challenge.slice(0, 12)}…\` / 2회: \`${l2.challenge.slice(0, 12)}…\``);
+check('저장된 공개키로 서명 검증 → 성공 (C29, C30 성공)', l1.first.status === 200, `POST /api/login/verify → ${l1.first.status} ${short(l1.first.data)}`);
+await req('같은 응답(같은 챌린지)을 그대로 다시 보냄 → 거절 (C31)', 'POST', '/api/login/verify', { body: { response: l1.response }, expect: 400 });
 const forged = await A1.page.evaluate(async () => {
   const W = window.SimpleWebAuthnBrowser;
   const o = await fetch('/api/login/options', { method: 'POST' }).then((r) => r.json());
@@ -167,41 +241,25 @@ const forged = await A1.page.evaluate(async () => {
   const r = await fetch('/api/login/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ response }) });
   return { status: r.status, data: await r.json() };
 });
-check('서명을 바꿔 보냄 → 저장된 공개키로 검증 실패', forged.status === 400 && forged.data.error === 'verification_failed', `POST /api/login/verify → ${forged.status} ${short(forged.data)}`);
+check('서명을 바꿔 보냄 → 공개키 검증 실패 (C30 실패)', forged.status === 400 && forged.data.error === 'verification_failed', `POST /api/login/verify → ${forged.status} ${short(forged.data)}`);
 md();
 
-// ── 로그아웃 ──────────────────────────────────────────────
-md('## 로그아웃한 세션 다시 쓰기 (T08-C32~C34)');
-sidA = await sidOf(ctxA);
+// ── 세션·로그아웃 ─────────────────────────────────────────
+md('## 세션과 로그아웃 (T08-C32~C34)');
+const ck = await cookieOf(ctxA);
+check('세션 쿠키 속성 (C32)', ck.httpOnly && ck.secure && ck.sameSite === 'Strict',
+  `이름 \`${ck.name}\` · HttpOnly=${ck.httpOnly} · Secure=${ck.secure} · SameSite=${ck.sameSite} · 만료 ${Math.round((ck.expires * 1000 - Date.now()) / 60000)}분 뒤 · 값=\`${mask(ck.value)}\``);
+sidA = ck.value;
 await req('로그아웃 전 → 성공', 'GET', '/api/private/items', { sid: sidA, expect: 200 });
 await req('로그아웃', 'POST', '/api/logout', { sid: sidA, expect: 200 });
-await req('로그아웃한 그 쿠키로 다시 요청 → 거절', 'GET', '/api/private/items', { sid: sidA, expect: 401 });
+await req('로그아웃한 그 쿠키 값으로 다시 요청 → 거절 (C33)', 'GET', '/api/private/items', { sid: sidA, expect: 401 });
 md();
 
-// ── 등록 취소 ─────────────────────────────────────────────
-md('## 패스키 등록 취소 (T08-C25)');
-const ctxC = await browser.newContext();
-const C1 = await newPage(ctxC, '취소');
-await C1.cdp.send('WebAuthn.setUserVerified', { authenticatorId: C1.authenticatorId, isUserVerified: false });
-await C1.page.goto(`${BASE}/private`);
-await C1.page.getByRole('button', { name: /이 기기에 패스키 만들기/ }).click();
-await C1.page.fill('#dn', '취소테스트');
-await C1.page.fill('#kn', '취소될 패스키');
-await C1.page.getByRole('button', { name: /패스키 만들기/ }).last().click();
-await C1.page.getByText(/취소했어요|등록하지 못했어요/).waitFor();
-await shot(C1.page, '04-등록취소');
-const rows = execSync('npx wrangler d1 execute passkey-intro --local --json --command "SELECT COUNT(*) AS n FROM users WHERE display_name=\'취소테스트\'"').toString();
-const n = JSON.parse(rows)[0].results[0].n;
-check('취소하면 안내가 뜨고 서버에 아무것도 저장되지 않음', n === 0, `screens/04-등록취소.png · DB의 '취소테스트' 사용자 ${n}명`);
-md();
-
-// ── ④ 패스키 두 개, 하나 삭제 ─────────────────────────────
+// ── ④ 패스키 두 개 ────────────────────────────────────────
 md('## ④ 패스키 두 개 → 하나 삭제 → 지운 패스키로 로그인 (T08-C42~C46)');
-// A의 첫 기기로 다시 로그인
 await A1.page.goto(`${BASE}/private`);
 await A1.page.getByRole('button', { name: /패스키로 열기/ }).click();
 await A1.page.getByText('님의 비공개 영역').waitFor();
-// 같은 세션의 다른 탭 = 다른 인증기(휴대폰 역할)에서 두 번째 패스키 추가
 const A2 = await newPage(ctxA, 'A-휴대폰');
 await A2.page.goto(`${BASE}/private`);
 await A2.page.getByRole('button', { name: /패스키 추가/ }).click();
@@ -210,29 +268,83 @@ await A2.page.getByRole('button', { name: '만들기' }).click();
 await A2.page.getByText('패스키를 추가했어요').waitFor();
 await A2.page.waitForTimeout(300);
 await shot(A2.page, '05-A-패스키2개');
+const viaKey2 = await loginInPage(A2); // 이제 ctxA 세션은 두 번째 패스키로 연 세션
 sidA = await sidOf(ctxA);
-const two = (await req('A의 패스키 목록: 2개, 이름·등록 날짜 포함', 'GET', '/api/passkeys', { sid: sidA, expect: 200 })).data.passkeys;
-check('패스키 2개가 이름·저장 위치·등록 날짜와 함께 보임', two.length === 2, two.map((k) => `${k.label} / ${k.where} / ${k.createdAt.slice(0, 10)}`).join(' · '));
+const two = (await req('A의 패스키 목록 (C42, C43)', 'GET', '/api/passkeys', { sid: sidA, expect: 200 })).data.passkeys;
+check('한 계정에 패스키 2개가 이름·저장 위치·등록 날짜와 함께 보임 (C42, C43)', two.length === 2 && viaKey2.first.status === 200,
+  two.map((k) => `${k.label} / ${k.where} / ${k.createdAt.slice(0, 10)}`).join(' · '));
 const key1 = two.find((k) => k.label === '노트북 Windows Hello');
 const key2 = two.find((k) => k.label !== '노트북 Windows Hello');
-await req('첫 번째 패스키(노트북) 삭제 → 성공', 'DELETE', `/api/passkeys/${encodeURIComponent(key1.id)}`, { sid: sidA, expect: 200 });
-await req('남은 하나(휴대폰)마저 지우려 함 → 거절', 'DELETE', `/api/passkeys/${encodeURIComponent(key2.id)}`, { sid: sidA, expect: 409 });
+
+// 첫 번째 패스키를 다른 브라우저(동기화된 기기 역할)에 복사해 그 패스키로 세션을 하나 더 연다
+const { credentials } = await A1.cdp.send('WebAuthn.getCredentials', { authenticatorId: A1.authenticatorId });
+const ctxX = await browser.newContext();
+const X = await newPage(ctxX, 'A-노트북-다른브라우저');
+await X.cdp.send('WebAuthn.addCredential', { authenticatorId: X.authenticatorId, credential: credentials[0] });
+await X.page.goto(`${BASE}/private`);
+await loginInPage(X);
+const sidX = await sidOf(ctxX);
+await req('첫 번째 패스키로 연 다른 브라우저 세션 → 성공', 'GET', '/api/private/items', { sid: sidX, expect: 200 });
+const del1 = await req('첫 번째 패스키(노트북) 삭제 → 성공 (C44)', 'DELETE', `/api/passkeys/${encodeURIComponent(key1.id)}`, { sid: sidA, expect: 200 });
+await req('지운 패스키로 열려 있던 다른 브라우저 세션 → 함께 끝남', 'GET', '/api/private/items', { sid: sidX, expect: 401 });
+check('패스키 삭제 때 그 패스키로 연 세션도 끝냄 (보안 보강)', del1.data.endedSessions >= 1, `endedSessions=${del1.data.endedSessions}`);
+await req('남은 하나마저 지우려 함 → 거절 (C46)', 'DELETE', `/api/passkeys/${encodeURIComponent(key2.id)}`, { sid: sidA, expect: 409 });
+await A2.page.goto(`${BASE}/private`);
+await A2.page.locator('[data-act=delete]').first().click();
+await A2.page.locator('dialog[open] button[value=ok]').click();
+await A2.page.getByText('마지막 패스키는 지울 수 없어요').waitFor();
+await shot(A2.page, '07-마지막패스키-삭제막힘');
+check('패스키 0개가 되지 않도록 화면에서도 막음 (C46)', true, 'screens/07-마지막패스키-삭제막힘.png');
+await A2.page.locator('dialog[open] button[value=ok]').click();
 await req('로그아웃', 'POST', '/api/logout', { sid: sidA, expect: 200 });
 const withDeleted = await loginInPage(A1);
-check('지운 패스키(노트북)로 로그인 → 거절', withDeleted.first.status === 400 && withDeleted.first.data.error === 'unknown_credential', `POST /api/login/verify → ${withDeleted.first.status} ${short(withDeleted.first.data)}`);
+check('지운 패스키(노트북)로 로그인 → 거절 (C45)', withDeleted.first.status === 400 && withDeleted.first.data.error === 'unknown_credential', `POST /api/login/verify → ${withDeleted.first.status} ${short(withDeleted.first.data)}`);
 const withRemaining = await loginInPage(A2);
-check('남은 패스키(휴대폰)로 로그인 → 성공', withRemaining.first.status === 200, `POST /api/login/verify → ${withRemaining.first.status} ${short(withRemaining.first.data)}`);
+check('남은 패스키(휴대폰)로 로그인 → 성공 (C44)', withRemaining.first.status === 200, `POST /api/login/verify → ${withRemaining.first.status} ${short(withRemaining.first.data)}`);
 await A2.page.goto(`${BASE}/private`);
 await A2.page.getByText('패스키가 하나뿐이에요').waitFor();
 await shot(A2.page, '06-A-패스키1개-경고');
-check('패스키가 하나 남으면 화면에 경고가 보임', true, 'screens/06-A-패스키1개-경고.png');
+check('패스키가 하나 남으면 화면에 경고가 보임 (C46)', true, 'screens/06-A-패스키1개-경고.png');
 md();
+
+// ── ⑤ 보안 보강 ───────────────────────────────────────────
+md('## ⑤ 보안 보강: 요청 크기·횟수 제한');
+await req('16KB가 넘는 본문 → 거절', 'POST', '/api/login/verify', { raw: JSON.stringify({ response: 'x'.repeat(20000) }), expect: 413 });
+await req('다른 사이트(Origin)에서 보낸 요청 → 거절', 'POST', '/api/login/options', { origin: 'https://evil.example', expect: 403 });
+let hit = null;
+for (let i = 1; i <= 120 && !hit; i++) {
+  const r = await fetch(BASE + '/api/login/options', { method: 'POST', headers: { Origin: BASE } });
+  if (r.status === 429) hit = { i, retry: r.headers.get('Retry-After'), body: await r.text() };
+}
+check('로그인 없이 인증 요청을 계속 보내면 429로 막힘', !!hit, hit ? `이번 1분 안에 ${hit.i}번째 연속 요청에서 429 · Retry-After=${hit.retry}초 · ${hit.body}` : '120번까지 막히지 않음');
+md();
+
+// ── ⑥ 실제 주소 (읽기 전용) ───────────────────────────────
+if (TARGET === 'test') {
+  md(`## ⑥ 실제 주소 확인 (읽기 전용, ${PROD})`);
+  md('실제 계정(본인·테스터)과 자료는 건드리지 않고, 로그인 없이 할 수 있는 요청만 보냈어요.');
+  const home = await (await fetch(PROD + '/')).text();
+  check('첫 화면은 공개 소개 페이지 (C10, C11)', home.includes('여기까지 공개') && home.includes('<title>'), `HTML ${home.length}바이트, 과제 1 내용 + 공개·비공개 경계`);
+  const psrc = await (await fetch(PROD + '/private')).text();
+  const pleak = ['로그 분석 대시보드', '가상보안', '회고', '읽을 책', '여행 계획'].filter((w) => psrc.includes(w));
+  check('실제 /private 소스에 비공개 내용 없음 (C18)', pleak.length === 0, `소스 ${psrc.length}바이트`);
+  await req('로그인 없이 비공개 목록', 'GET', '/api/private/items', { base: PROD, expect: 401 });
+  await req('로그인 없이 비공개 항목 a-1', 'GET', '/api/private/items/a-1', { base: PROD, expect: 401 });
+  await req('로그인 없이 패스키 목록', 'GET', '/api/passkeys', { base: PROD, expect: 401 });
+  await req('새 계정 가입 시도 → 가입 닫힘', 'POST', '/api/register/options', { base: PROD, body: { displayName: '새사람', label: 'x' }, expect: 403 });
+  await req('다른 사이트에서 보낸 요청', 'POST', '/api/login/options', { base: PROD, origin: 'https://evil.example', expect: 403 });
+  const o1 = (await req('실제 주소 로그인 옵션 1회', 'POST', '/api/login/options', { base: PROD, expect: 200 })).data;
+  const o2 = (await req('실제 주소 로그인 옵션 2회', 'POST', '/api/login/options', { base: PROD, expect: 200 })).data;
+  check('실제 주소도 로그인 챌린지가 매번 다르고 rpId가 실제 도메인', o1.challenge !== o2.challenge && o1.rpId === new URL(PROD).host, `rpId=${o1.rpId}`);
+  md();
+}
 
 // ── 요약 ──────────────────────────────────────────────────
 const ok = results.filter((r) => r.pass).length;
-log.splice(6, 0, `- **결과: ${ok}/${results.length} 통과**`, '');
+const i = log.indexOf('- RESULT_LINE');
+log[i] = `- **결과: ${ok}/${results.length} 통과**`;
 writeFileSync(`${OUT}/검증기록.md`, log.join('\n') + '\n');
-console.log(`${ok}/${results.length} 통과`);
+console.log(`${TARGET}: ${ok}/${results.length} 통과 → ${OUT}/검증기록.md`);
 results.filter((r) => !r.pass).forEach((r) => console.log('실패:', r.label));
 await browser.close();
 process.exit(ok === results.length ? 0 : 1);

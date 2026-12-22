@@ -1,4 +1,5 @@
 import { now } from './util';
+import { cleanupRateLimits } from '../middleware/ratelimit';
 
 /** 챌린지 유효 시간: 5분 */
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -21,6 +22,7 @@ export async function storeChallenge(
 ): Promise<void> {
   // 만료된 챌린지는 발급할 때마다 정리한다
   await db.prepare('DELETE FROM challenges WHERE expires_at < ?').bind(now()).run();
+  await cleanupRateLimits(db);
   await db
     .prepare(
       `INSERT INTO challenges (challenge, type, user_id, new_user_id, webauthn_user_id, display_name, label, expires_at)

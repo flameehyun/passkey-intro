@@ -5,8 +5,9 @@ export type Env = {
   RP_NAME: string;
   ORIGIN: string;         // 서명 검증 때 기대하는 출처 (예: https://passkey-intro.<계정>.workers.dev)
   REGISTRATION_OPEN: string; // "true"일 때만 새 계정 가입을 받는다
+  AUTH_RATE_LIMIT?: string;  // 인증 요청 1분 허용 횟수 (IP당)
 };
 
-export type SessionUser = { id: string; displayName: string; sessionExpiresAt: number };
+export type SessionUser = { id: string; displayName: string; sessionExpiresAt: number; idHash: string };
 
 export type AppEnv = { Bindings: Env; Variables: { user: SessionUser } };

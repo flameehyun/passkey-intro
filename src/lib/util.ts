@@ -16,7 +16,7 @@ export async function sha256Hex(text: string): Promise<string> {
 }
 
 /** 모든 오류 응답은 { "error": "<코드>" } 한 가지 모양으로 보낸다 */
-export function fail(c: Context, status: 400 | 401 | 403 | 404 | 409 | 413, code: string) {
+export function fail(c: Context, status: 400 | 401 | 403 | 404 | 409 | 413 | 429, code: string) {
   return c.json({ error: code }, status);
 }
 

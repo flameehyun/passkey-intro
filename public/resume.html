@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>이력서 | 김수현 · 보안 솔루션 엔지니어 지원</title>
+  <meta name="description" content="김수현 이력서: 학력, 경력, 대외활동, 자격증, 수상, 프로젝트">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap">
+  <!-- 이 페이지는 공개 소개 페이지(/)에 이미 공개한 정보만 담습니다. 생년월일·전화번호·주소는 넣지 않습니다. -->
+  <style>
+    :root {
+      --bg: #eef1f6; --card: #ffffff; --line: #e3e8f0; --bar: #f6f8fb;
+      --ink: #0f1b2d; --muted: #566176;
+      --accent: #2348d6; --accent-ink: #1a37a8; --accent-soft: #eaeffd;
+      --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Pretendard, "Pretendard Variable", -apple-system, "Malgun Gothic", sans-serif;
+      color: var(--ink); background: var(--bg); line-height: 1.55; font-size: 14px;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    a { color: inherit; }
+
+    /* 화면에서 보는 도구줄 (인쇄·PDF에는 안 나옴) */
+    .toolbar {
+      max-width: 210mm; margin: 24px auto 12px; padding: 0 4px;
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    }
+    .toolbar .back { margin-right: auto; font-size: .88rem; font-weight: 700; color: var(--muted); text-decoration: none; }
+    .tb-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      border-radius: 999px; padding: 8px 16px; font: inherit; font-size: .88rem; font-weight: 800;
+      text-decoration: none; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--accent-ink);
+    }
+    .tb-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .tb-btn.primary:hover { background: var(--accent-ink); }
+    .tb-btn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+
+    /* A4 한 장 */
+    .paper {
+      width: 210mm; min-height: 297mm; margin: 0 auto 40px; padding: 11mm 14mm 9mm;
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 12px 32px -18px rgba(15, 27, 45, .35);
+    }
+    header.top { display: grid; grid-template-columns: 26mm 1fr; gap: 7mm; align-items: center; padding-bottom: 5mm; border-bottom: 2px solid var(--ink); }
+    .photo { width: 26mm; height: 34.5mm; object-fit: cover; border-radius: 3mm; border: 1px solid var(--line); }
+    .kicker { font-family: var(--mono); font-size: .72rem; font-weight: 700; color: var(--accent-ink); letter-spacing: .02em; }
+    h1 { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; margin-top: 1mm; }
+    .role { font-size: 1rem; font-weight: 700; color: var(--accent); }
+    .one-line { margin-top: 2mm; color: var(--muted); font-size: .9rem; }
+    .contact { display: flex; gap: 4mm; flex-wrap: wrap; margin-top: 2mm; font-size: .8rem; font-weight: 600; }
+    .contact span::before { content: attr(data-k) " "; color: var(--muted); font-weight: 500; }
+
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9mm; }
+    section { margin-top: 4mm; break-inside: avoid; }
+    h2 {
+      display: flex; align-items: baseline; gap: 2mm;
+      font-size: .95rem; font-weight: 800; padding-bottom: 1.5mm; margin-bottom: 2.5mm;
+      border-bottom: 1px solid var(--line);
+    }
+    h2 .en { font-family: var(--mono); font-size: .65rem; font-weight: 700; color: var(--accent-ink); }
+    .row { display: grid; grid-template-columns: 1fr auto; gap: 3mm; padding: 1mm 0; font-size: .86rem; }
+    .row b { font-weight: 700; }
+    .row .sub { color: var(--muted); font-weight: 500; margin-left: 1.5mm; }
+    .row .when { font-family: var(--mono); font-size: .74rem; color: var(--muted); white-space: nowrap; }
+    .note { font-size: .8rem; color: var(--muted); margin-bottom: 1mm; }
+    .gpa { font-family: var(--mono); font-size: .74rem; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 0 2.2mm; }
+    .tags { display: flex; flex-wrap: wrap; gap: 1.5mm; }
+    .tag { font-size: .8rem; font-weight: 700; border: 1px solid var(--line); background: var(--bar); border-radius: 999px; padding: .5mm 2.6mm; }
+
+    .strength { padding: 2mm 0 2mm 3.5mm; border-left: 3px solid var(--accent); margin-bottom: 2.5mm; }
+    .strength b { font-size: .9rem; }
+    .strength p { font-size: .8rem; color: var(--muted); margin-top: .5mm; }
+
+    .projects .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+    .proj { padding: 3mm 3.5mm; border: 1px solid var(--line); border-radius: 3mm; margin-bottom: 2.5mm; break-inside: avoid; }
+    .proj .head { display: flex; justify-content: space-between; gap: 3mm; align-items: baseline; }
+    .proj b { font-size: .9rem; }
+    .proj .meta { font-size: .76rem; color: var(--muted); margin-top: .5mm; }
+    .proj ul { margin: 1.2mm 0 0 3.5mm; font-size: .78rem; line-height: 1.45; }
+    .foot { margin-top: 4mm; padding-top: 2.5mm; border-top: 1px solid var(--line); font-size: .72rem; color: var(--muted); display: flex; justify-content: space-between; gap: 4mm; }
+
+    @page { size: A4; margin: 0; }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .paper { margin: 0; border: 0; border-radius: 0; box-shadow: none; width: 210mm; min-height: 297mm; }
+    }
+    @media screen and (max-width: 840px) {
+      .toolbar { margin: 16px 12px 10px; }
+      .paper { width: auto; min-height: 0; margin: 0 12px 32px; padding: 22px 18px; }
+      header.top { grid-template-columns: 80px 1fr; gap: 16px; }
+      .photo { width: 80px; height: 106px; }
+      .cols, .projects .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="toolbar" aria-label="이력서 도구">
+    <a class="back" href="/"><span aria-hidden="true">←</span> 소개 페이지</a>
+    <a class="tb-btn primary" href="/resume.pdf" download="김수현_이력서_보안솔루션엔지니어.pdf">PDF 다운로드</a>
+    <button class="tb-btn" type="button" onclick="window.print()">인쇄</button>
+  </nav>
+
+  <main class="paper">
+    <header class="top">
+      <img class="photo" src="/images/profile.jpg" alt="김수현 증명사진" width="600" height="800">
+      <div>
+        <p class="kicker">// RESUME</p>
+        <h1>김수현</h1>
+        <p class="role">보안 솔루션 엔지니어 지원</p>
+        <p class="one-line">계획은 꼼꼼하게, 보안은 단단하게, 끝까지 해내고 기록으로 증명하는 보안 솔루션 엔지니어 지망생.</p>
+        <p class="contact">
+          <span data-k="이메일">popo010517@gmail.com</span>
+          <span data-k="블로그">velog.io/@flamee__hyun</span>
+          <span data-k="소개">passkey-intro.flameehyun.workers.dev</span>
+        </p>
+      </div>
+    </header>
+
+    <div class="cols">
+      <div>
+        <section aria-labelledby="r-edu">
+          <h2 id="r-edu">학력 <span class="en">EDUCATION</span></h2>
+          <p class="note">배화여자대학교 학사 · 2025년 2월 졸업</p>
+          <div class="row"><b>SW보안융합학과</b><span class="gpa">3.94 / 4.5</span></div>
+          <div class="row"><b>전공심화 소프트웨어공학과</b><span class="gpa">4.03 / 4.5</span></div>
+        </section>
+
+        <section aria-labelledby="r-work">
+          <h2 id="r-work">경력 <span class="en">EXPERIENCE</span></h2>
+          <div class="row"><span><b>LG U+ 인공지능팀</b><span class="sub">데이터 라벨링</span></span><span class="when">2024.08 – 2024.10</span></div>
+          <div class="row"><span><b>티사이언티픽 기술지원팀</b><span class="sub">인턴</span></span><span class="when">2023.07 – 2023.08</span></div>
+        </section>
+
+        <section aria-labelledby="r-cert">
+          <h2 id="r-cert">자격증 <span class="en">CERTIFICATES</span></h2>
+          <div class="tags"><span class="tag">SQLD (2024.06)</span><span class="tag">정보처리기사 필기 (2026.09)</span><span class="tag">운전면허 2종 보통</span></div>
+        </section>
+
+        <section aria-labelledby="r-award">
+          <h2 id="r-award">수상 <span class="en">AWARDS</span></h2>
+          <div class="row"><b>우등상</b><span class="when">2025</span></div>
+          <div class="row"><b>캡스톤디자인 최우수상 · 인기상</b><span class="when">2023</span></div>
+          <div class="row"><b>현장실습 체험수기 최우수상</b><span class="when">2023</span></div>
+          <div class="row"><b>성적우수장학금</b><span class="when">2022</span></div>
+        </section>
+      </div>
+
+      <div>
+        <section aria-labelledby="r-why">
+          <h2 id="r-why">강점 <span class="en">WHY ME</span></h2>
+          <div class="strength"><b>책임감: 맡은 일은 끝까지</b>
+            <p>캡스톤 팀원 3명 중 1명이 휴학해 2명이 남은 상황에서 개발·문서·발표를 나눠 맡고 회의록·격주 보고서로 공유. 1년 만에 웹사이트를 완성·호스팅해 최우수상·인기상 수상(2023).</p></div>
+          <div class="strength"><b>끈기: 떨어져도 다시</b>
+            <p>SQLD 두 번 불합격 뒤 월·주·일 목표와 일정표를 다시 세워 세 번째 시험에서 합격(2024.06).</p></div>
+          <div class="strength"><b>진심: 고1부터 한 길로</b>
+            <p>SW보안융합학과에서 전공심화까지 이어 학점 3.94 → 4.03으로 올리고 우등상과 함께 졸업(2025). 졸업 뒤 정보처리기사 필기 합격(2026.09), 부트캠프로 학습 중.</p></div>
+        </section>
+
+        <section aria-labelledby="r-act">
+          <h2 id="r-act">대외활동 <span class="en">ACTIVITIES</span></h2>
+          <div class="row"><span><b>서대문 떡잎마을 방범대</b><span class="sub">청년 자원봉사</span></span><span class="when">2024.03 – 현재</span></div>
+          <div class="row"><span><b>전공 동아리 BCC</b><span class="sub">단장</span></span><span class="when">2022.05 – 2023.06</span></div>
+          <div class="row"><span><b>운동 크루 젝트</b><span class="sub">크루원</span></span><span class="when">2022.03 – 2023.05</span></div>
+          <div class="row"><span><b>GS 랄라블라</b><span class="sub">매장 부담당</span></span><span class="when">2019.11 – 2022.10</span></div>
+        </section>
+
+      </div>
+    </div>
+
+    <section class="projects" aria-labelledby="r-proj">
+      <h2 id="r-proj">프로젝트 <span class="en">PROJECTS</span></h2>
+      <div class="grid">
+      <div class="proj">
+        <div class="head"><b>K-패스 앱 UX 리디자인</b><span class="when">2024</span></div>
+        <p class="meta">전공심화 졸업 프로젝트 · Figma · 팀장</p>
+        <ul><li>메인 화면 구성 재배치, 대중교통 환승 내역 기능 설계</li><li>도표·시각화로 문제 정리, 발표 자료 총괄</li></ul>
+      </div>
+      <div class="proj">
+        <div class="head"><b>퍼스널 라이프</b><span class="when">2023</span></div>
+        <p class="meta">1인가구 복지정책 공유 웹사이트 · 캡스톤디자인 · 팀장</p>
+        <ul><li>일정·역할 분담, 회의록·격주 보고서로 1년간 진행 관리</li><li>명세서·기획서의 메인 화면 설계</li></ul>
+      </div>
+      <div class="proj">
+        <div class="head"><b>패스키로 잠근 자기소개 페이지</b><span class="when">2026</span></div>
+        <p class="meta">부트캠프 과제 · Cloudflare Workers · WebAuthn</p>
+        <ul><li>비밀번호 없이 패스키로만 열리는 본인 전용 영역</li><li>챌린지·세션·계정 간 차단을 요청 기록으로 검증</li></ul>
+      </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>포트폴리오 자료·자기소개서 전문: passkey-intro.flameehyun.workers.dev</span>
+      <span>2026.12 기준</span>
+    </footer>
+  </main>
+</body>
+</html>

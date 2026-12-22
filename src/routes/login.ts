@@ -76,7 +76,7 @@ login.post('/verify', async (c) => {
     .bind(cred.user_id).first<{ id: string; displayName: string }>();
   if (!user) return fail(c, 400, 'unknown_credential');
 
-  await createSession(c, user.id);
+  await createSession(c, user.id, cred.id);
   return c.json({ ok: true, user });
 });
 

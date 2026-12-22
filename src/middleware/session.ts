@@ -11,13 +11,17 @@ import { now, randomB64url, sha256Hex, fail } from '../lib/util';
 export const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2시간
 const COOKIE = 'sid'; // 실제 이름은 __Host-sid (prefix: 'host')
 
-export async function createSession(c: Context<AppEnv>, userId: string): Promise<void> {
+/** 로그인(또는 가입)할 때 새 세션을 연다. 어떤 패스키로 열었는지도 함께 남긴다 */
+export async function createSession(c: Context<AppEnv>, userId: string, credentialId: string): Promise<void> {
   const token = randomB64url(32);
   const t = now();
-  await c.env.DB
-    .prepare('INSERT INTO sessions (id_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-    .bind(await sha256Hex(token), userId, t, t + SESSION_TTL_MS)
-    .run();
+  await c.env.DB.batch([
+    // 끝난 세션은 새로 열 때마다 정리한다
+    c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(t),
+    c.env.DB
+      .prepare('INSERT INTO sessions (id_hash, user_id, credential_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(await sha256Hex(token), userId, credentialId, t, t + SESSION_TTL_MS),
+  ]);
   setCookie(c, COOKIE, token, {
     prefix: 'host',          // __Host- : Secure, Path=/, Domain 없음이 강제됨
     httpOnly: true,          // 스크립트에서 읽을 수 없음
@@ -31,15 +35,16 @@ export async function createSession(c: Context<AppEnv>, userId: string): Promise
 export async function readSession(c: Context<AppEnv>): Promise<SessionUser | null> {
   const token = getCookie(c, COOKIE, 'host');
   if (!token) return null;
+  const idHash = await sha256Hex(token);
   const row = await c.env.DB
     .prepare(
       `SELECT u.id AS id, u.display_name AS displayName, s.expires_at AS sessionExpiresAt
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id_hash = ? AND s.expires_at > ?`,
     )
-    .bind(await sha256Hex(token), now())
-    .first<SessionUser>();
-  return row ?? null;
+    .bind(idHash, now())
+    .first<Omit<SessionUser, 'idHash'>>();
+  return row ? { ...row, idHash } : null;
 }
 
 export async function destroySession(c: Context<AppEnv>): Promise<void> {

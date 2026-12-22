@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from './types';
 import { fail } from './lib/util';
 import { requireSession } from './middleware/session';
+import { rateLimitAuth } from './middleware/ratelimit';
 import register from './routes/register';
 import login from './routes/login';
 import logout from './routes/logout';
@@ -24,6 +25,17 @@ app.use('/api/*', async (c, next) => {
   }
   await next();
 });
+
+// 요청 본문은 16KB까지만 받는다 (패스키 응답은 보통 2KB 안쪽)
+app.use('/api/*', async (c, next) => {
+  const len = Number(c.req.header('Content-Length') || 0);
+  if (len > 16 * 1024) return fail(c, 413, 'payload_too_large');
+  await next();
+});
+
+// 로그인 없이 부를 수 있는 인증 요청은 IP당 1분 30번까지
+app.use('/api/register/*', rateLimitAuth);
+app.use('/api/login/*', rateLimitAuth);
 
 // 화면이 처음에 읽는 설정값 (가입을 받는지)
 app.get('/api/config', (c) => c.json({ registrationOpen: c.env.REGISTRATION_OPEN === 'true' }));

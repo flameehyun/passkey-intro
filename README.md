@@ -3,8 +3,10 @@
 과제 1의 자기소개 페이지를 그대로 두고, 그 아래에 **WebAuthn 패스키로만 열리는 본인 전용 비공개 영역**을 붙였습니다.
 비밀번호는 어디에도 없습니다. 비공개 영역의 내용은 모두 과제용으로 직접 만든 **가상의 내용**입니다.
 
+- 결과 URL: https://passkey-intro.flameehyun.workers.dev
 - 공개 페이지: `/` (과제 1 내용 + "여기부터 비공개" 경계)
 - 비공개 영역: `/private` (HTML에는 비공개 내용이 없고, 인증 뒤 API로만 받음)
+- 이력서: `/resume` (웹), `/resume.pdf` (A4 PDF 다운로드, 공개 페이지에 이미 공개한 정보만)
 
 ## 구성
 
@@ -26,11 +28,26 @@
 | 패스키 관리 | `public/js/passkey.js` `passkeys()`, `deletePasskey()` | `src/routes/passkeys.ts` `GET /api/passkeys`, `DELETE /api/passkeys/:id` |
 | 문지기 | — | `src/middleware/session.ts` `requireSession` (세션 없으면 401) |
 | 챌린지 | — | `src/lib/challenge.ts` (5분, 검증 전에 먼저 지움 → 재사용 불가) |
+| 횟수 제한 | — | `src/middleware/ratelimit.ts` (인증 요청 IP당 1분 30번, 넘으면 429) |
 
 ## 서버에 저장하는 것
 
 `credentials` 테이블에는 자격 증명 ID, **공개키**, 서명 횟수, 전송 방식, AAGUID(인증기 종류), 동기화 여부, 사람이 붙인 이름만 저장합니다.
 공개키는 서명을 *확인*만 할 수 있고 로그인에 쓸 수는 없어서, 비밀번호와 달리 유출돼도 대신 로그인할 수 없습니다. 개인키는 기기(또는 Google 비밀번호 관리자·보안 키) 안에만 있고 서버로 오지 않습니다.
+
+## 보안 보강
+
+- **횟수 제한**: 로그인 없이 부를 수 있는 `/api/register/*`, `/api/login/*` 는 IP당 1분 30번까지(넘으면 429). IP는 해시로만 저장
+- **패스키를 지우면 그 패스키로 연 다른 세션도 끝냄**: 세션마다 어떤 패스키로 열었는지 기록 (`sessions.credential_id`)
+- **요청 본문 16KB 제한**(413), **다른 사이트 Origin 거절**(403), 끝난 세션·챌린지 자동 정리
+- `/private` 에 CSP(스크립트는 같은 사이트 파일만), 캐시 금지, 다른 사이트에 끼워 넣기 금지
+
+## 검증 기록
+
+| 기록 | 대상 | 결과 |
+|---|---|---|
+| [evidence/test/검증기록.md](evidence/test/검증기록.md) | 시험용 배포 주소(HTTPS, 실제와 같은 코드·다른 DB) + 실제 주소 읽기 전용 확인 | 61/61 |
+| [evidence/local/검증기록.md](evidence/local/검증기록.md) | 로컬 | 51/51 |
 
 ## 로컬에서 실행
 
@@ -40,10 +57,12 @@ npm run db:migrate:local
 npm run dev                 # http://localhost:8787
 ```
 
-검증 기록 만들기 (빈 로컬 DB 기준, 다른 창에서 서버 실행 중일 때):
+검증 기록 만들기 (대상 DB를 비우고 시작하므로 실제 주소에는 쓰지 않음):
 
 ```bash
-npm run evidence            # evidence/검증기록.md, evidence/screens/*.png
+npm run evidence            # 로컬 (서버 실행 중일 때) → evidence/local/
+npm run evidence:test       # 시험용 배포 주소 + 실제 주소 읽기 전용 → evidence/test/
+npm run build:resume        # public/resume.html → public/resume.pdf
 ```
 
 브라우저 가상 인증기(Chrome DevTools WebAuthn)로 계정 두 개를 만들고, 로그인 없이 열기·다른 계정 자료·챌린지 재사용·로그아웃 뒤 재사용·패스키 삭제 뒤 로그인을 모두 요청/응답 쌍으로 남깁니다. 세션 쿠키 값은 가립니다.
@@ -56,6 +75,7 @@ npm run deploy              # 2. D1 만들기 → 테이블 → 배포 → 주�
 #                             3. 배포 주소/private 에서 실제 기기로 계정 '주인', '테스터' 가입
 npm run seed:remote         # 4. 두 계정에 가상 비공개 항목 넣기
 npm run deploy:close        # 5. 가입 닫기 (이후 새 계정 만들기는 403)
+npm run deploy:test         # (검증용) 같은 코드를 passkey-intro-test 주소·DB에 배포
 ```
 
 ## 참고
