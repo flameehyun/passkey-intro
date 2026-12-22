@@ -205,6 +205,14 @@ dialog .body { padding: 20px 22px 22px; display: grid; gap: 12px; }
 .design-panel button { font: inherit; font-size: .72rem; font-weight: 700; border: 1px solid #f59e0b; background: #fff; color: #451a03; border-radius: 6px; padding: 2px 7px; cursor: pointer; }
 .design-panel button[aria-pressed="true"] { background: #f59e0b; color: #fff; }
 
+/* 업그레이드: 메모 쓰기·고치기, 자동완성 로그인 */
+.items-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.item-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+.item-form { display: grid; gap: 6px; min-width: min(460px, 80vw); }
+.item-form select, .item-form textarea { font: inherit; color: var(--ink); background: var(--bar); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.item-form textarea { resize: vertical; }
+.autofill { margin-top: 4px; }
+
 /* 업그레이드: 실패 시도 알림, 로그인된 기기, 최근 보안 기록 */
 .alert-failed { margin-bottom: 12px; font-size: .86rem; }
 .alert-failed strong { color: var(--warn); }

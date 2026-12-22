@@ -13,7 +13,8 @@
     "deploy:close": "node scripts/deploy.mjs close production",
     "deploy:test": "node scripts/deploy.mjs deploy test",
     "evidence:test": "node scripts/evidence.mjs test",
-    "build:resume": "node scripts/build-resume.mjs"
+    "build:resume": "node scripts/build-resume.mjs",
+    "build:og": "node scripts/build-og.mjs"
   },
   "license": "ISC",
   "type": "commonjs",

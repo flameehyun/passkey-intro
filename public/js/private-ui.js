@@ -49,9 +49,29 @@
       '<p>본인만 볼 수 있는 공간이에요. <strong>등록한 패스키로 인증해야</strong> 내용이 열려요.</p>' +
       (opts.notice ? '<div class="note">' + ICON.info + '<span>' + esc(opts.notice) + '</span></div>' : '') +
       '<div class="actions"><button class="btn btn-primary" type="button" data-act="login">' + ICON.key + '패스키로 열기</button></div>' +
+      '<div class="field autofill" hidden><label for="pk-user">또는 저장된 패스키 고르기</label>' +
+      '<input id="pk-user" name="username" autocomplete="username webauthn" placeholder="이 칸을 누르면 저장된 패스키가 떠요">' +
+      '<span class="hint">비밀번호 칸이 아니에요. 아무것도 입력하지 않아도 돼요.</span></div>' +
       signup +
       '<div class="note">' + ICON.info + '<span>비밀번호는 쓰지 않아요. 기기의 지문·얼굴·PIN으로 확인하고, 서버에는 공개키만 저장돼요.</span></div>');
     focusFirst();
+    startAutofill();
+  }
+
+  // 잠금 화면에 있는 동안만 자동완성 로그인을 기다린다
+  function startAutofill() {
+    api.autofillSupported().then(function (ok) {
+      var box = app.querySelector('.autofill');
+      if (!ok || !box) return;
+      box.hidden = false;
+      api.loginAutofill().then(function (user) {
+        say(user.name + ' 님으로 열었어요');
+        renderUnlocked(user);
+      }).catch(function (e) {
+        if (e.code === 'cancelled' || !app.querySelector('.autofill')) return; // 다른 버튼을 눌러 취소됐거나 화면이 바뀜
+        renderResult(e.code, 'login', e.deviceCleaned ? '이 브라우저의 비밀번호 관리자에도 이 패스키는 이제 없다고 알렸어요.' : '');
+      });
+    });
   }
 
   /* 2. 가입: 입력 칸은 표시 이름과 패스키 이름뿐 */
@@ -128,12 +148,15 @@
     }
     catch (e) { return renderLocked({ notice: '세션이 끝났어요. 다시 패스키로 열어 주세요.' }); }
 
+    currentItems = items;
     var itemHtml = items.length ? items.map(function (it) {
       var body = it.list
         ? '<ul>' + it.list.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>'
         : '<p>' + esc(it.text) + '</p>';
       return '<article class="item"><div class="item-head"><span class="kind">' + esc(it.kind) + '</span><span class="date">' + esc(it.date) + '</span></div>' +
-        '<h3>' + esc(it.title) + '<span class="tag-fake">가상</span></h3>' + body + '</article>';
+        '<h3>' + esc(it.title) + '<span class="tag-fake">가상</span></h3>' + body +
+        '<div class="item-actions"><button class="btn btn-ghost btn-mini" type="button" data-act="edit-item" data-id="' + esc(it.id) + '">고치기</button>' +
+        '<button class="btn btn-danger" type="button" data-act="delete-item" data-id="' + esc(it.id) + '" data-name="' + esc(it.title) + '">지우기</button></div></article>';
     }).join('') : '<div class="note">' + ICON.info + '<span>아직 비공개 항목이 없어요.</span></div>';
 
     var only = keys.length <= 1;
@@ -157,7 +180,7 @@
         '모두 거절돼서 비공개 내용은 열리지 않았어요. 아래 "최근 보안 기록"에서 어떤 기기였는지 확인해 보세요.</span></div>' : '') +
       '<p class="fake-banner">' + ICON.info.replace('<svg', '<svg width="16" height="16"') + '이 영역의 내용은 과제용으로 직접 만든 가상의 내용이에요.</p>' +
       '<div class="layout">' +
-      '<section aria-labelledby="items-title"><p class="kicker">// PRIVATE ITEMS · ' + items.length + '건</p><h2 id="items-title" style="margin-bottom:10px">비공개 항목</h2><div class="items">' + itemHtml + '</div></section>' +
+      '<section aria-labelledby="items-title"><p class="kicker">// PRIVATE ITEMS · ' + items.length + '건</p><div class="items-head"><h2 id="items-title">비공개 항목</h2><button class="btn btn-ghost btn-mini" type="button" data-act="new-item">+ 메모 쓰기</button></div><div class="items">' + itemHtml + '</div></section>' +
       '<aside class="window keys" aria-labelledby="keys-title"><div class="titlebar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span aria-hidden="true">~/passkeys</span></div>' +
       '<div class="body"><div><p class="kicker">// PASSKEYS · ' + keys.length + '개</p><h2 id="keys-title">내 패스키</h2></div>' +
       '<ul class="key-list">' + keyHtml + '</ul>' +
@@ -172,7 +195,8 @@
   }
   var EVENT_TEXT = {
     login: '로그인', register: '계정 만들기', add_passkey: '패스키 추가', delete_passkey: '패스키 삭제',
-    rename_passkey: '패스키 이름 바꾸기', logout: '로그아웃', end_session: '기기 로그아웃'
+    rename_passkey: '패스키 이름 바꾸기', logout: '로그아웃', end_session: '기기 로그아웃',
+    add_item: '메모 쓰기', edit_item: '메모 고치기', delete_item: '메모 지우기'
   };
   var REASON_TEXT = {
     verification_failed: '서명이 맞지 않아 거절', challenge_not_found: '챌린지 재사용·만료로 거절'
@@ -203,6 +227,49 @@
       windowPanel('~/activity', '// ACTIVITY · 최근 ' + events.length + '건', '최근 보안 기록', evHtml +
         '<p class="muted" style="font-size:.74rem">IP 주소는 남기지 않고, 브라우저·OS 이름만 기록해요.</p>') +
       '</div>';
+  }
+
+  /* 비공개 메모 쓰기·고치기·지우기 */
+  var currentItems = [];
+  var KIND_TEXT = { MEMO: '메모', LIST: '목록', TODO: '할 일', RETRO: '회고', RESUME: '이력서 메모' };
+  function editItem(it) {
+    var lines = it ? (it.list ? it.list.map(function (l) { return '- ' + l; }).join('\n') : it.text) : '';
+    var opts = Object.keys(KIND_TEXT).map(function (k) {
+      return '<option value="' + k + '"' + (it && it.kind === k ? ' selected' : '') + '>' + k + ' · ' + KIND_TEXT[k] + '</option>';
+    }).join('');
+    var d = dialog('<div><p class="kicker">// ' + (it ? 'EDIT ITEM' : 'NEW ITEM') + '</p><h2>' + (it ? '메모 고치기' : '메모 쓰기') + '</h2></div>' +
+      '<form method="dialog" class="field item-form">' +
+      '<label for="it-kind">종류</label><select id="it-kind">' + opts + '</select>' +
+      '<label for="it-title">제목</label><input id="it-title" maxlength="60" required autocomplete="off">' +
+      '<label for="it-body">내용</label><textarea id="it-body" rows="6" maxlength="2000" required></textarea>' +
+      '<span class="hint">줄마다 "- "로 시작하면 목록으로 보여요. 과제용이라 실제 개인정보는 쓰지 마세요.</span>' +
+      '<div class="actions" style="margin-top:12px"><button class="btn btn-primary" value="ok">저장</button><button class="btn btn-ghost" value="cancel" formnovalidate>취소</button></div></form>');
+    d.querySelector('#it-title').value = it ? it.title : '';
+    d.querySelector('#it-body').value = lines;
+    d.addEventListener('close', async function () {
+      if (d.returnValue !== 'ok') return;
+      var raw = d.querySelector('#it-body').value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      var isList = raw.length > 0 && raw.every(function (l) { return /^[-•]\s*/.test(l); });
+      var payload = { kind: d.querySelector('#it-kind').value, title: d.querySelector('#it-title').value.trim() };
+      if (isList) payload.list = raw.map(function (l) { return l.replace(/^[-•]\s*/, ''); });
+      else payload.text = d.querySelector('#it-body').value.trim();
+      var user = await api.session();
+      try {
+        if (it) await api.updateItem(it.id, payload); else await api.createItem(payload);
+        toast(it ? '메모를 고쳤어요' : '메모를 저장했어요'); renderUnlocked(user);
+      } catch (e) { toast(e.code === 'too_many_items' ? '메모는 50개까지 저장할 수 있어요.' : '저장하지 못했어요.'); }
+    });
+  }
+  function askDeleteItem(id, name) {
+    var d = dialog('<div><p class="kicker">// DELETE ITEM</p><h2>이 메모를 지울까요?</h2></div>' +
+      '<p class="muted" style="font-size:.9rem"><strong>' + esc(name) + '</strong> 메모를 지우면 되돌릴 수 없어요.</p>' +
+      '<form method="dialog" class="actions"><button class="btn btn-danger" style="padding:11px 20px;font-size:.95rem" value="ok">지우기</button><button class="btn btn-ghost" value="cancel">취소</button></form>');
+    d.addEventListener('close', async function () {
+      if (d.returnValue !== 'ok') return;
+      var user = await api.session();
+      try { await api.deleteItem(id); toast('메모를 지웠어요'); renderUnlocked(user); }
+      catch (e) { toast('지우지 못했어요.'); }
+    });
   }
 
   function askRename(id, name) {
@@ -320,6 +387,9 @@
     else if (act === 'add') askAdd();
     else if (act === 'delete') askDelete(b.dataset.id, b.dataset.name);
     else if (act === 'rename') askRename(b.dataset.id, b.dataset.name);
+    else if (act === 'new-item') editItem(null);
+    else if (act === 'edit-item') editItem(currentItems.filter(function (x) { return x.id === b.dataset.id; })[0]);
+    else if (act === 'delete-item') askDeleteItem(b.dataset.id, b.dataset.name);
     else if (act === 'end-session') askEndSession(b.dataset.id, b.dataset.name);
     else if (act === 'revoke-others') askEndSession('*', '다른 모든 기기');
   });

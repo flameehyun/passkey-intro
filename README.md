@@ -10,6 +10,16 @@
 - 비공개 영역: `/private` (HTML에는 비공개 내용이 없고, 인증 뒤 API로만 받음)
 - 이력서: `/resume` (웹), `/resume.pdf` (A4 PDF 다운로드, 공개 페이지에 이미 공개한 정보만)
 
+## 화면
+
+| 로그인 전 (잠금) | 본인 계정 | 테스터 계정 |
+|---|---|---|
+| ![잠금](evidence/test/screens/03-로그인없이-잠금화면.png) | ![A](evidence/test/screens/01-A-로그인후.png) | ![B](evidence/test/screens/02-B-로그인후.png) |
+| **로그인된 기기 · 보안 기록** | **메모 쓰기** | **마지막 패스키 삭제 막힘** |
+| ![기기](evidence/test/screens/09-기기목록-보안기록.png) | ![메모](evidence/test/screens/11-메모-쓰기.png) | ![막힘](evidence/test/screens/07-마지막패스키-삭제막힘.png) |
+
+흐름도: [docs/flow.svg](docs/flow.svg) · 제출 문서: [설명서](docs/설명서.md) · [짧은 확인 방법](docs/짧은_확인방법.md) · [AI와 내 판단](docs/AI와_내판단.md)
+
 ## 구성
 
 | 부분 | 쓴 것 |
@@ -27,6 +37,7 @@
 | 로그인 | `public/js/passkey.js` `login()` | `src/routes/login.ts` `POST /api/login/options`, `/verify` |
 | 로그아웃 | `public/js/passkey.js` `logout()` | `src/routes/logout.ts` `POST /api/logout` |
 | 비공개 자료 | `public/js/passkey.js` `items()` | `src/routes/private.ts` `GET /api/private/items`, `/items/:id` |
+| 비공개 메모 | `public/js/passkey.js` `createItem()`, `updateItem()`, `deleteItem()` | `src/routes/private.ts` `POST /items`, `PATCH`·`DELETE /items/:id` (남의 메모 403) |
 | 패스키 관리 | `public/js/passkey.js` `passkeys()`, `renamePasskey()`, `deletePasskey()` | `src/routes/passkeys.ts` `GET /api/passkeys`, `PATCH`·`DELETE /api/passkeys/:id` |
 | 로그인된 기기 | `public/js/passkey.js` `sessions()`, `endSession()`, `revokeOthers()` | `src/routes/sessions.ts` `GET /api/sessions`, `DELETE /api/sessions/:id`, `POST /api/sessions/revoke-others` |
 | 보안 기록 | `public/js/passkey.js` `activity()` | `src/routes/sessions.ts` `GET /api/activity`, 기록은 `src/lib/activity.ts` |
@@ -45,6 +56,7 @@
 - **패스키를 지우면 그 패스키로 연 다른 세션도 끝냄**: 세션마다 어떤 패스키로 열었는지 기록 (`sessions.credential_id`)
 - **요청 본문 16KB 제한**(413), **다른 사이트 Origin 거절**(403), 끝난 세션·챌린지 자동 정리
 - **로그인된 기기 관리**: 내 계정으로 열린 세션(브라우저·OS, 어떤 패스키로 열었는지, 마지막 사용)을 보고 하나씩 또는 "다른 기기 모두" 로그아웃. 남의 세션은 지울 수 없음(404)
+- **패스키 자동완성 로그인**: 잠금 화면의 입력 칸을 누르면 저장된 패스키가 추천되고, 고르면 바로 열림 (`autocomplete="username webauthn"`)
 - **최근 보안 기록**: 로그인 성공·실패(서명 위조, 챌린지 재사용), 패스키 추가·삭제·이름 바꾸기, 로그아웃. IP·전체 User-Agent는 저장하지 않고 계정마다 최근 100건만 보관
 - **화면 출력은 모두 이스케이프**: 패스키 이름에 HTML을 넣어도 글자로만 보임 (검증 기록에 XSS 확인 포함)
 - **모든 페이지**에 CSP(스크립트는 같은 사이트 파일만, 인라인 스크립트 없음), HSTS, 카메라·위치 등 권한 차단, 다른 사이트에 끼워 넣기 금지. `/private` 는 캐시 금지
@@ -55,8 +67,8 @@
 
 | 기록 | 대상 | 결과 |
 |---|---|---|
-| [evidence/test/검증기록.md](evidence/test/검증기록.md) | 시험용 배포 주소(HTTPS, 실제와 같은 코드·다른 DB) + 실제 주소 읽기 전용 확인 | 94/94 |
-| [evidence/local/검증기록.md](evidence/local/검증기록.md) | 로컬 | 84/84 |
+| [evidence/test/검증기록.md](evidence/test/검증기록.md) | 시험용 배포 주소(HTTPS, 실제와 같은 코드·다른 DB) + 실제 주소 읽기 전용 확인 | 111/111 |
+| [evidence/local/검증기록.md](evidence/local/검증기록.md) | 로컬 | 101/101 |
 | [GitHub Actions](https://github.com/flameehyun/passkey-intro/actions/workflows/verify.yml) | 올릴 때마다 자동: 타입 검사 + 로컬 서버에서 전체 검증 | 배지 참고 |
 
 ## 로컬에서 실행

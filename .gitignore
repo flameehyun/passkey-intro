@@ -6,3 +6,4 @@ test-results/
 playwright-report/
 evidence/ci/
 wrangler-dev.log
+flow-preview.png

@@ -406,13 +406,67 @@ await ctxD.addInitScript(SPY);
 const D = await newPage(ctxD, 'A-지운패스키만');
 await D.cdp.send('WebAuthn.addCredential', { authenticatorId: D.authenticatorId, credential: delCreds[0] });
 await D.page.goto(`${BASE}/private`);
-await D.page.getByRole('button', { name: /패스키로 열기/ }).click();
-await D.page.getByRole('heading', { name: '등록되지 않은 패스키예요' }).waitFor();
+// 가상 인증기는 자동완성 요청에도 바로 응답하므로, 버튼이 아직 있을 때만 누른다
+const deniedHead = D.page.getByRole('heading', { name: '등록되지 않은 패스키예요' });
+if (!(await deniedHead.waitFor({ timeout: 8000 }).then(() => true).catch(() => false))) {
+  await D.page.getByRole('button', { name: /패스키로 열기/ }).click();
+  await deniedHead.waitFor();
+}
 const unk = (await D.page.evaluate(() => window.__signals)).find((x) => x.k === 'signalUnknownCredential');
 await shot(D.page, '10-지운패스키-기기에도-알림');
 check('지운 패스키로 로그인하면 거절하고, 기기에도 이 패스키는 없다고 알림 (Signal API)', unk?.o.credentialId === key1.id,
   `signalUnknownCredential({ credentialId: ${(unk?.o.credentialId || '').slice(0, 10)}… }) = 지운 노트북 패스키 · screens/10-지운패스키-기기에도-알림.png`);
 await ctxD.close();
+
+// ── 업그레이드: 비공개 메모 쓰기·고치기·지우기 ──
+md();
+md('### 비공개 메모 쓰기·고치기·지우기');
+const sidA3 = await sidOf(ctxA);
+const aBefore = (await req('A의 항목 수 (전)', 'GET', '/api/private/items', { sid: sidA3, expect: 200 })).data.count;
+await req('로그인 없이 메모 쓰기 → 거절', 'POST', '/api/private/items', { body: { title: 'x', text: 'y' }, expect: 401 });
+await req('제목 없이 메모 쓰기 → 거절', 'POST', '/api/private/items', { sid: sidB, body: { text: 'y' }, expect: 400 });
+const made = await req('B가 메모 쓰기 (본문에 A의 user_id를 섞어 보냄)', 'POST', '/api/private/items',
+  { sid: sidB, body: { kind: 'MEMO', title: 'B가 직접 쓴 가상 메모', text: '테스트용 가상 내용', user_id: 'A의-아이디', user: '주인' }, expect: 201 });
+const bItemId = made.data.item.id;
+const bList = (await req('B의 목록에 새 메모가 있음', 'GET', '/api/private/items', { sid: sidB, expect: 200 })).data.items;
+const aAfter = (await req('A의 목록은 그대로 (본문의 user 값은 무시됨)', 'GET', '/api/private/items', { sid: sidA3, expect: 200 })).data;
+check('메모의 주인은 세션으로만 정함: 본문에 남의 user_id를 넣어도 내 메모가 됨', bList.some((x) => x.id === bItemId) && aAfter.count === aBefore && !aAfter.items.some((x) => x.id === bItemId),
+  `B 목록에 있음, A 항목 수 ${aBefore} → ${aAfter.count}`);
+await req('A가 B의 메모 고치기 → 거절', 'PATCH', `/api/private/items/${bItemId}`, { sid: sidA3, body: { title: '빼앗음', text: 'x' }, expect: 403 });
+await req('A가 B의 메모 지우기 → 거절', 'DELETE', `/api/private/items/${bItemId}`, { sid: sidA3, expect: 403 });
+const still = (await req('B의 메모는 그대로', 'GET', `/api/private/items/${bItemId}`, { sid: sidB, expect: 200 })).data.item;
+check('다른 계정은 내 메모를 고치거나 지울 수 없음', still.title === 'B가 직접 쓴 가상 메모', `제목 그대로: ${still.title}`);
+await req('B가 자기 메모를 목록 형식으로 고치기', 'PATCH', `/api/private/items/${bItemId}`, { sid: sidB, body: { kind: 'TODO', title: '<b>굵게</b> 할 일', list: ['하나', '둘'] }, expect: 200 });
+await B1.page.goto(`${BASE}/private`);
+await B1.page.locator('.item h3', { hasText: '<b>굵게</b> 할 일' }).waitFor();
+const bTags = await B1.page.evaluate(() => document.querySelectorAll('.item h3 b').length);
+check('메모 제목의 HTML도 글자로만 보임 (XSS 방지)', bTags === 0, `만들어진 b 태그 ${bTags}개`);
+await B1.page.locator('[data-act=new-item]').click();
+await B1.page.fill('#it-title', '화면에서 쓴 가상 메모');
+await B1.page.fill('#it-body', '- 화면 항목 1\n- 화면 항목 2');
+await B1.page.locator('dialog[open] button[value=ok]').click();
+await B1.page.locator('.item h3', { hasText: '화면에서 쓴 가상 메모' }).waitFor();
+await shot(B1.page, '11-메모-쓰기');
+check('화면에서 메모를 쓰면 목록 맨 위에 보임', true, 'screens/11-메모-쓰기.png');
+await req('B가 자기 메모 지우기', 'DELETE', `/api/private/items/${bItemId}`, { sid: sidB, expect: 200 });
+await req('지운 메모 → 없음', 'GET', `/api/private/items/${bItemId}`, { sid: sidB, expect: 404 });
+
+// ── 업그레이드: 패스키 자동완성 로그인 ──
+md();
+md('### 패스키 자동완성 로그인');
+{
+  const { credentials: acs } = await A2.cdp.send('WebAuthn.getCredentials', { authenticatorId: A2.authenticatorId });
+  const ctxF = await browser.newContext();
+  const F = await newPage(ctxF, 'A-자동완성');
+  await F.cdp.send('WebAuthn.addCredential', { authenticatorId: F.authenticatorId, credential: acs[0] });
+  await F.page.goto(`${BASE}/private`);
+  // 아무 버튼도 누르지 않는다. 잠금 화면이 띄운 자동완성 요청(mediation: conditional)에 인증기가 답하면 바로 열린다
+  const opened = await F.page.getByText('님의 비공개 영역').waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+  check('패스키 자동완성 로그인: 버튼을 누르지 않아도 입력 칸의 패스키 추천으로 열림', opened,
+    `버튼 클릭 0번 · 열림=${opened} (가상 인증기는 추천 목록에서 고르는 동작을 자동으로 함)`);
+  if (opened) await shot(F.page, '12-자동완성으로-열림');
+  await ctxF.close();
+}
 await shot(A2.page, '09-기기목록-보안기록');
 check('비공개 화면에 로그인된 기기·최근 보안 기록이 보임', true, 'screens/09-기기목록-보안기록.png');
 md();

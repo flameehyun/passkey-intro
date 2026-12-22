@@ -107,12 +107,35 @@
       return { id: d.user.id, name: d.user.displayName };
     },
 
+    /*
+     * 패스키 자동완성 로그인 (conditional mediation).
+     * 입력 칸(autocomplete="username webauthn")을 누르면 브라우저가 저장된 패스키를 추천하고, 고르면 바로 로그인된다.
+     * 다른 로그인 버튼을 누르면 라이브러리가 이 대기 요청을 자동으로 취소한다.
+     */
+    autofillSupported: function () { return W && W.browserSupportsWebAuthnAutofill ? W.browserSupportsWebAuthnAutofill() : Promise.resolve(false); },
+    loginAutofill: async function () {
+      var optionsJSON = await call('POST', '/api/login/options');
+      var response;
+      try { response = await W.startAuthentication({ optionsJSON: optionsJSON, useBrowserAutofill: true }); }
+      catch (e) { throw authenticatorError(e); }
+      var d;
+      try { d = await call('POST', '/api/login/verify', { response: response }); }
+      catch (e) {
+        if (e.code === 'unknown_credential') e.deviceCleaned = signal.unknown(response.id);
+        throw e;
+      }
+      return { id: d.user.id, name: d.user.displayName };
+    },
+
     logout: function () { return call('POST', '/api/logout'); },
 
     items: async function () {
       var d = await call('GET', '/api/private/items');
       return d.items;
     },
+    createItem: function (it) { return call('POST', '/api/private/items', it); },
+    updateItem: function (id, it) { return call('PATCH', '/api/private/items/' + encodeURIComponent(id), it); },
+    deleteItem: function (id) { return call('DELETE', '/api/private/items/' + encodeURIComponent(id)); },
 
     passkeys: async function () {
       var d = await call('GET', '/api/passkeys');

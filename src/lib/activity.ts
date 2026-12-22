@@ -24,7 +24,7 @@ export function deviceLabel(ua: string | undefined | null): string {
 
 export type AuthEvent = {
   userId: string;
-  kind: 'login' | 'register' | 'add_passkey' | 'delete_passkey' | 'rename_passkey' | 'logout' | 'end_session';
+  kind: 'login' | 'register' | 'add_passkey' | 'delete_passkey' | 'rename_passkey' | 'logout' | 'end_session' | 'add_item' | 'edit_item' | 'delete_item';
   ok: boolean;
   reason?: string | null;
   credentialId?: string | null;
