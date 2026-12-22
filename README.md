@@ -3,7 +3,7 @@
 [![verify](https://github.com/flameehyun/passkey-intro/actions/workflows/verify.yml/badge.svg)](https://github.com/flameehyun/passkey-intro/actions/workflows/verify.yml)
 
 과제 1의 자기소개 페이지를 그대로 두고, 그 아래에 **WebAuthn 패스키로만 열리는 본인 전용 비공개 영역**을 붙였습니다.
-비밀번호는 어디에도 없습니다. 비공개 영역의 내용은 모두 과제용으로 직접 만든 **가상의 내용**입니다.
+비밀번호는 어디에도 없습니다. 비공개 영역의 내용은 모두 과제용으로 직접 만든 **가상의 내용**이고, 공개 영역의 이름·사진·연락처는 과제 1에서 공개한 소개 내용을 그대로 둔 것입니다.
 
 - 결과 URL: https://passkey-intro.flameehyun.workers.dev
 - 공개 페이지: `/` (과제 1 내용 + "여기부터 비공개" 경계)

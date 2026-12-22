@@ -1,0 +1,27 @@
+{
+  "home": {
+    "status": 200,
+    "url": "https://passkey-intro.flameehyun.workers.dev/",
+    "passwordInputs": 0
+  },
+  "private": {
+    "status": 200,
+    "passwordInputs": 0,
+    "itemsShown": 0
+  },
+  "api": {
+    "status": 401,
+    "body": "{\"error\":\"unauthenticated\"}"
+  },
+  "apiItem": {
+    "status": 401,
+    "body": "{\"error\":\"unauthenticated\"}"
+  },
+  "source": {
+    "bytes": 1283,
+    "found": []
+  },
+  "source_url": {
+    "status": 200
+  }
+}
