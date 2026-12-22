@@ -101,8 +101,10 @@ async function signupUI(p, displayName, keyName) {
 async function loginInPage(p) {
   // 잠금 화면의 자동완성 로그인은 조금 늦게 시작해, 그보다 먼저 시작한 로그인을 끊는다. 자동완성이 뜬 뒤에 시작한다.
   if (/\/private$/.test(p.page.url())) {
-    await p.page.waitForFunction(() => { const b = document.querySelector('.autofill'); return !b || !b.hidden; }, null, { timeout: 3000 }).catch(() => {});
-    await p.page.waitForTimeout(200);
+    const shown = await p.page.waitForFunction(() => { const b = document.querySelector('.autofill'); return b && !b.hidden; }, null, { timeout: 3000 }).then(() => true, () => false);
+    // 자동완성이 옵션을 받아 실제로 기다리기 시작한 뒤에 시작해야, 우리 로그인이 자동완성을 끊고(정상) 반대로 끊기지 않는다
+    if (shown) await p.page.waitForFunction(() => performance.getEntriesByType('resource').some((e) => e.name.endsWith('/api/login/options')), null, { timeout: 5000 }).catch(() => {});
+    await p.page.waitForTimeout(400);
   }
   return p.page.evaluate(async () => {
     const W = window.SimpleWebAuthnBrowser;
