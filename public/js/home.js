@@ -10,6 +10,7 @@ document.querySelectorAll('button[aria-controls]').forEach(function (btn) {
 
 function showPage(n, focus) {
   document.getElementById('page-1').hidden = n !== '1';
+  document.getElementById('page-1-wide').hidden = n !== '1';
   document.getElementById('page-2').hidden = n !== '2';
   document.querySelectorAll('.dot').forEach(function (d) {
     if (d.dataset.page === n) d.setAttribute('aria-current', 'page');

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../types';
-import { requireSession } from '../middleware/session';
+import { requireSession, requireRecentAuth } from '../middleware/session';
 import { fail, now } from '../lib/util';
 import { deviceLabel, recordEvent } from '../lib/activity';
 
@@ -42,7 +42,7 @@ sessions.get('/sessions', requireSession, async (c) => {
   });
 });
 
-sessions.delete('/sessions/:id', requireSession, async (c) => {
+sessions.delete('/sessions/:id', requireSession, requireRecentAuth, async (c) => {
   const me = c.get('user');
   const id = c.req.param('id');
   if (!/^[0-9a-f]{16}$/.test(id)) return fail(c, 400, 'bad_request');
@@ -54,7 +54,7 @@ sessions.delete('/sessions/:id', requireSession, async (c) => {
   return c.json({ ok: true });
 });
 
-sessions.post('/sessions/revoke-others', requireSession, async (c) => {
+sessions.post('/sessions/revoke-others', requireSession, requireRecentAuth, async (c) => {
   const me = c.get('user');
   const res = await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id_hash != ?').bind(me.id, me.idHash),

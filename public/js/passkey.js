@@ -39,7 +39,7 @@
 
   function err(code, cause) { var e = new Error(code); e.code = code; e.cause = cause; return e; }
 
-  async function call(method, url, body) {
+  async function raw(method, url, body) {
     var res = await fetch(url, {
       method: method,
       credentials: 'same-origin',
@@ -49,6 +49,30 @@
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) throw err(data.error || ('http_' + res.status));
     return data;
+  }
+
+  /*
+   * 한 번 더 확인 (재인증). 서버가 401 reauth_required 를 주면(중요한 작업인데 확인한 지 5분이 지남)
+   * 지문·얼굴로 다시 확인하고, 원래 요청을 한 번만 다시 보낸다. 취소하면 원래 작업도 하지 않는다.
+   */
+  var hooks = {};
+  async function stepUp() {
+    hooks.beforeReauth && hooks.beforeReauth();
+    var optionsJSON = await raw('POST', '/api/reauth/options');
+    var response;
+    try { response = await W.startAuthentication({ optionsJSON: optionsJSON }); }
+    catch (e) { throw authenticatorError(e); }
+    var d = await raw('POST', '/api/reauth/verify', { response: response });
+    hooks.afterReauth && hooks.afterReauth(d);
+    return d;
+  }
+  async function call(method, url, body) {
+    try { return await raw(method, url, body); }
+    catch (e) {
+      if (e.code !== 'reauth_required') throw e;
+      await stepUp();
+      return raw(method, url, body);
+    }
   }
 
   // 인증기(생체인증 창)에서 난 오류를 화면용 코드로 바꿉니다
@@ -80,7 +104,16 @@
     registrationOpen: function () { return !!config.registrationOpen; },
 
     session: async function () {
-      try { var d = await call('GET', '/api/me'); return { id: d.user.id, name: d.user.displayName }; }
+      try {
+        var d = await raw('GET', '/api/me');
+        var skew = Date.now() - d.serverNow; // 서버와 이 기기 시계 차이
+        return {
+          id: d.user.id, name: d.user.displayName,
+          expiresAt: d.sessionExpiresAt + skew,
+          stepUpUntil: d.stepUpUntil ? d.stepUpUntil + skew : 0,
+          idleTimeoutMs: d.idleTimeoutMs
+        };
+      }
       catch (e) { return null; }
     },
 
@@ -164,6 +197,15 @@
     endSession: function (id) { return call('DELETE', '/api/sessions/' + encodeURIComponent(id)); },
     revokeOthers: function () { return call('POST', '/api/sessions/revoke-others'); },
     activity: function () { return call('GET', '/api/activity'); },
-    signalSupported: function () { return signal.supported; }
+    signalSupported: function () { return signal.supported; },
+
+    // 업그레이드 4: 한 번 더 확인, 세션 연장, 지원 현황 보드
+    hooks: hooks,
+    reauth: stepUp,
+    extend: function () { return call('POST', '/api/reauth/extend'); },
+    apps: function () { return raw('GET', '/api/private/applications'); },
+    createApp: function (a) { return call('POST', '/api/private/applications', a); },
+    updateApp: function (id, a) { return call('PATCH', '/api/private/applications/' + encodeURIComponent(id), a); },
+    deleteApp: function (id) { return call('DELETE', '/api/private/applications/' + encodeURIComponent(id)); }
   };
 })();

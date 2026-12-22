@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { generateRegistrationOptions, verifyRegistrationResponse } from '@simplewebauthn/server';
 import type { AppEnv } from '../types';
 import { storeChallenge, consumeChallenge } from '../lib/challenge';
-import { createSession, readSession } from '../middleware/session';
+import { createSession, readSession, recentlyVerified } from '../middleware/session';
 import {
   fail, cleanName, challengeFromResponse, randomB64url, isoNow,
   storageLabel, toBuffer, fromBuffer,
@@ -24,6 +24,8 @@ register.post('/options', async (c) => {
   const session = await readSession(c);
 
   if (session) {
+    // 패스키 추가는 한 번 더 확인(지문·얼굴) 뒤 5분 안에만 된다
+    if (!recentlyVerified(session)) return fail(c, 401, 'reauth_required');
     // 패스키 추가: 이미 등록된 패스키는 excludeCredentials로 알려 같은 인증기 중복 등록을 막는다
     const user = await env.DB
       .prepare('SELECT id, webauthn_user_id, display_name FROM users WHERE id = ?')

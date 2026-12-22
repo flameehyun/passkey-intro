@@ -241,3 +241,51 @@ dialog .body { padding: 20px 22px 22px; display: grid; gap: 12px; }
   .design-panel { width: auto; left: 12px; right: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ── 업그레이드 4: 남은 시간·한 번 더 확인·자리 비움 경고 ── */
+.bar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.who .ttl { font-family: var(--mono); font-weight: 700; color: var(--ink); }
+.who .ttl.low { color: var(--warn); }
+.who .stepup { font-weight: 600; }
+.who .stepup.on { color: var(--ok); }
+.idle-warn { margin: 0 0 14px; border-style: solid; border-color: rgba(251, 191, 36, .45); color: var(--ink); }
+.idle-warn b { font-family: var(--mono); color: var(--warn); }
+
+/* 오른쪽 칸: 패스키 + 로그인된 기기 */
+.side { display: grid; gap: 20px; align-content: start; }
+.side .panel { margin: 0; }
+
+/* 지원 현황 보드: 단계 흐름 + 카드 격자 */
+.board-panel, .activity-panel { margin-top: 20px; }
+.stage-flow { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.stage-flow li { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  background: var(--bar); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.stage-flow li.has { color: var(--ink); border-color: rgba(125, 211, 252, .45); }
+.stage-flow b { font-family: var(--mono); font-size: .78rem; }
+.stage-flow li.has b { color: var(--accent); }
+.board { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.app-card { position: relative; background: var(--bar); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: .84rem; display: flex; flex-direction: column; }
+.app-card .t { font-weight: 800; font-size: .92rem; padding-right: 64px; }
+.app-card .r { color: var(--muted); font-size: .8rem; margin-top: 1px; }
+.app-card .due { margin-top: 8px; font-family: var(--mono); font-size: .72rem; font-weight: 700; color: var(--accent); }
+.app-card .due.past { color: var(--muted); }
+.app-card .focus { margin: 8px 0 0; font-size: .8rem; line-height: 1.5; color: var(--ink); }
+.app-card .focus span { display: block; font-size: .7rem; font-weight: 700; color: var(--muted); }
+.stage-badge { position: absolute; top: 12px; right: 12px; font-size: .7rem; font-weight: 800; border-radius: 999px; padding: 2px 9px; border: 1px solid var(--line); color: var(--muted); }
+.stage-badge.st-applied, .stage-badge.st-interview { color: var(--accent); border-color: rgba(125, 211, 252, .45); }
+.stage-badge.st-offer { color: var(--ok); border-color: rgba(74, 222, 128, .45); }
+.app-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 10px; }
+.app-actions .btn { padding: 4px 10px; font-size: .74rem; }
+.app-actions .btn-danger { margin-left: auto; }
+.item-form select, .item-form input[type="date"] { background: var(--bar); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--ink); font: inherit; color-scheme: dark; }
+
+/* 최근 보안 기록: 넓게 두 줄씩, 처음엔 10건 */
+.events { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.events .extra { display: none; }
+.events.all .extra { display: grid; }
+.idle-warn[hidden] { display: none; }
+@media (max-width: 860px) {
+  .events { grid-template-columns: 1fr; }
+  .stage-flow { gap: 4px; }
+  .stage-flow li { flex-direction: column; gap: 2px; padding: 6px 4px; font-size: .74rem; }
+}

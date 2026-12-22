@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { AppEnv } from '../types';
-import { requireSession } from '../middleware/session';
+import { requireSession, requireRecentAuth } from '../middleware/session';
 import { fail, storageLabel, cleanName } from '../lib/util';
 import { deviceLabel, recordEvent } from '../lib/activity';
 
@@ -63,7 +63,8 @@ passkeys.patch('/:id', async (c) => {
   return c.json({ ok: true, label });
 });
 
-passkeys.delete('/:id', async (c) => {
+// 지우기는 한 번 더 확인(지문·얼굴) 뒤 5분 안에만 된다
+passkeys.delete('/:id', requireRecentAuth, async (c) => {
   const me = c.get('user');
   const key = await ownKey(c, c.req.param('id'));
   if (key instanceof Response) return key;

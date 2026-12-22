@@ -9,6 +9,9 @@ import logout from './routes/logout';
 import passkeys from './routes/passkeys';
 import priv from './routes/private';
 import sessions from './routes/sessions';
+import reauth from './routes/reauth';
+import apps from './routes/applications';
+import { STEP_UP_MS, IDLE_TIMEOUT_MS, recentlyVerified } from './middleware/session';
 
 const app = new Hono<AppEnv>();
 
@@ -37,6 +40,7 @@ app.use('/api/*', async (c, next) => {
 // 로그인 없이 부를 수 있는 인증 요청은 IP당 1분 30번까지
 app.use('/api/register/*', rateLimitAuth);
 app.use('/api/login/*', rateLimitAuth);
+app.use('/api/reauth/*', rateLimitAuth);
 
 // 화면이 처음에 읽는 설정값 (가입을 받는지)
 app.get('/api/config', (c) => c.json({ registrationOpen: c.env.REGISTRATION_OPEN === 'true', rpId: c.env.RP_ID }));
@@ -46,11 +50,20 @@ app.route('/api/login', login);
 app.route('/api/logout', logout);
 app.route('/api/passkeys', passkeys);
 app.route('/api/private', priv);
+app.route('/api/reauth', reauth);
+app.route('/api/private/applications', apps);
 app.route('/api', sessions); // /api/sessions, /api/activity
 
 app.get('/api/me', requireSession, (c) => {
   const u = c.get('user');
-  return c.json({ user: { id: u.id, displayName: u.displayName }, sessionExpiresAt: u.sessionExpiresAt });
+  return c.json({
+    user: { id: u.id, displayName: u.displayName },
+    sessionExpiresAt: u.sessionExpiresAt,
+    // 화면이 "남은 시간"과 "한 번 더 확인이 필요한지"를 그리는 데 쓰는 값
+    stepUpUntil: recentlyVerified(u) ? (u.verifiedAt ?? u.createdAt) + STEP_UP_MS : null,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
+    serverNow: Date.now(),
+  });
 });
 
 app.all('/api/*', (c) => fail(c, 404, 'not_found'));

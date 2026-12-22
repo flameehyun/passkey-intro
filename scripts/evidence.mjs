@@ -13,6 +13,7 @@
 import { chromium } from 'playwright-core';
 import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const TARGET = process.argv[2] || 'local';
 const TARGETS = {
@@ -84,6 +85,7 @@ async function newPage(context, name) {
 }
 const cookieOf = async (context) => (await context.cookies(BASE)).find((c) => c.name === '__Host-sid');
 const sidOf = async (context) => (await cookieOf(context))?.value;
+const hashOf = (sid) => createHash('sha256').update(sid).digest('hex');
 const shot = (page, file) => page.screenshot({ path: `${OUT}/screens/${file}.png`, fullPage: true });
 
 async function signupUI(p, displayName, keyName) {
@@ -181,6 +183,7 @@ md();
 
 // 항목 넣기
 execSync(`npx wrangler d1 execute ${T.db} ${T.flags} --file seed/items.sql`, { stdio: 'ignore', input: 'y\n' });
+execSync(`npx wrangler d1 execute ${T.db} ${T.flags} --file seed/applications.sql`, { stdio: 'ignore', input: 'y\n' });
 await A1.page.reload(); await A1.page.getByText('비공개 항목').first().waitFor();
 await shot(A1.page, '01-A-로그인후');
 await B1.page.goto(`${BASE}/private`); await B1.page.getByText('비공개 항목').first().waitFor();
@@ -326,7 +329,8 @@ async function extraSession(name) {
 }
 const sidB2 = await extraSession('B-태블릿');
 const sessB = (await req('B의 로그인된 기기 목록', 'GET', '/api/sessions', { sid: sidB, expect: 200 })).data.sessions;
-const b2 = sessB.find((x) => !x.current);
+// 공개 세션 id 는 쿠키 해시의 앞 16자리: 방금 연 그 태블릿 세션을 정확히 고른다
+const b2 = sessB.find((x) => x.id === hashOf(sidB2).slice(0, 16));
 check('로그인된 기기가 기기 이름·쓴 패스키와 함께 보이고, 지금 기기가 표시됨', sessB.length >= 2 && sessB.filter((x) => x.current).length === 1,
   sessB.map((x) => `${x.device} / ${x.passkey}${x.current ? ' (지금 이 기기)' : ''}`).join(' · '));
 await req('A 세션으로 B의 기기 세션을 끝내려 함 → 없는 것과 똑같이 거절', 'DELETE', `/api/sessions/${b2.id}`, { sid: sidA2, expect: 404 });
@@ -471,6 +475,163 @@ await shot(A2.page, '09-기기목록-보안기록');
 check('비공개 화면에 로그인된 기기·최근 보안 기록이 보임', true, 'screens/09-기기목록-보안기록.png');
 md();
 
+// ── 업그레이드 4: 한 번 더 확인 · 자동 잠금 · 지원 현황 보드 ──
+md('## 업그레이드: 한 번 더 확인 · 자리 비움 자동 잠금 · 지원 현황 보드');
+md();
+md('### 한 번 더 확인 (중요한 작업 전 재인증)');
+/** B의 가장 최근 인증기를 복사한 새 탭을 B 브라우저(ctxB) 안에 만든다 (세션 쿠키 공유) */
+async function bTab(name) {
+  const { credentials: c } = await lastB.cdp.send('WebAuthn.getCredentials', { authenticatorId: lastB.authenticatorId });
+  const p = await newPage(ctxB, name);
+  await p.cdp.send('WebAuthn.addCredential', { authenticatorId: p.authenticatorId, credential: c[0] });
+  lastB = p;
+  return p;
+}
+// B 세션이 "확인한 지 10분 지난" 상태가 되게 시각만 되돌린다
+d1(`UPDATE sessions SET verified_at = ${Date.now() - 10 * 60 * 1000} WHERE id_hash = '${hashOf(sidB)}'`);
+const meOld = (await req('B의 세션 정보: 한 번 더 확인이 필요한 상태', 'GET', '/api/me', { sid: sidB, expect: 200 })).data;
+check('확인한 지 5분이 지나면 서버가 "중요한 작업 가능"을 주지 않음', meOld.stepUpUntil === null, `stepUpUntil=${meOld.stepUpUntil}`);
+await req('확인 없이 패스키 추가 시작 → 거절', 'POST', '/api/register/options', { sid: sidB, body: { label: '몰래 추가' }, expect: 401 });
+await req('확인 없이 다른 기기 모두 로그아웃 → 거절', 'POST', '/api/sessions/revoke-others', { sid: sidB, expect: 401 });
+await req('확인 없이 세션 연장 → 거절', 'POST', '/api/reauth/extend', { sid: sidB, expect: 401 });
+const delNoAuth = await req('확인 없이 패스키 삭제 → 거절', 'DELETE', `/api/passkeys/${encodeURIComponent(keysB[0].id)}`, { sid: sidB, expect: 401 });
+check('중요한 작업은 확인한 지 5분 안에만 됨 (401 reauth_required)', delNoAuth.data.error === 'reauth_required', `error=${delNoAuth.data.error}`);
+await req('로그인 없이 한 번 더 확인 시작 → 거절', 'POST', '/api/reauth/options', { expect: 401 });
+
+// 다른 계정(A)의 패스키로 B 세션의 확인을 통과하려 함: 받은 옵션에서 allowCredentials 를 지우고 A의 키로 서명
+{
+  const { credentials: ac } = await A2.cdp.send('WebAuthn.getCredentials', { authenticatorId: A2.authenticatorId });
+  const M = await newPage(ctxB, 'B브라우저에-A의-키');
+  await M.cdp.send('WebAuthn.addCredential', { authenticatorId: M.authenticatorId, credential: ac[0] });
+  await M.page.goto(`${BASE}/`);
+  const wrong = await M.page.evaluate(async () => {
+    const W = window.SimpleWebAuthnBrowser || null;
+    const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
+      .then(async (r) => ({ status: r.status, data: await r.json() }));
+    const o = (await post('/api/reauth/options')).data;
+    const cred = await navigator.credentials.get({ publicKey: { challenge: Uint8Array.from(atob(o.challenge.replace(/-/g, '+').replace(/_/g, '/') + '=='.slice(0, (4 - o.challenge.length % 4) % 4)), (c) => c.charCodeAt(0)), rpId: o.rpId, userVerification: 'required' } });
+    const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const response = { id: cred.id, rawId: b64(cred.rawId), type: 'public-key', clientExtensionResults: {},
+      response: { clientDataJSON: b64(cred.response.clientDataJSON), authenticatorData: b64(cred.response.authenticatorData), signature: b64(cred.response.signature), userHandle: cred.response.userHandle ? b64(cred.response.userHandle) : undefined } };
+    return post('/api/reauth/verify', { response });
+  });
+  check('다른 계정의 패스키로는 한 번 더 확인을 통과할 수 없음 (403)', wrong.status === 403 && wrong.data.error === 'wrong_account',
+    `POST /api/reauth/verify → ${wrong.status} ${short(wrong.data)}`);
+  await M.page.close();
+}
+
+// 화면: "시간 연장"을 누르면 지문·얼굴 확인이 뜨고, 통과하면 연장된다
+const BR = await bTab('B-재확인');
+await BR.page.goto(`${BASE}/private`);
+await BR.page.getByText('님의 비공개 영역').waitFor();
+await BR.page.getByText('중요한 작업은 한 번 더 확인').waitFor();
+const reqs = [];
+BR.page.on('request', (r) => { if (r.url().includes('/api/')) reqs.push(r.method() + ' ' + new URL(r.url()).pathname); });
+await BR.page.locator('[data-act=extend]').click();
+await BR.page.getByText('세션을 연장했어요').waitFor();
+await BR.page.getByText('중요한 작업 바로 가능').waitFor();
+await shot(BR.page, '13-한번더확인-연장');
+const flow = reqs.filter((x) => /reauth/.test(x));
+check('화면: 연장 → 거절(401) → 지문·얼굴 확인 → 다시 보내 성공', flow.join(' → ') === 'POST /api/reauth/extend → POST /api/reauth/options → POST /api/reauth/verify → POST /api/reauth/extend',
+  flow.join(' → ') + ' · screens/13-한번더확인-연장.png');
+const vAt = d1(`SELECT verified_at FROM sessions WHERE id_hash = '${hashOf(sidB)}'`)[0].verified_at;
+check('확인에 성공하면 그 세션의 확인 시각만 새로 적힘 (새 세션을 열지 않음)', Date.now() - vAt < 60 * 1000 && (await sidOf(ctxB)) === sidB,
+  `verified_at ${Math.round((Date.now() - vAt) / 1000)}초 전 · 쿠키 그대로`);
+// 같은 확인 응답을 다시 보내면 거절 (챌린지 재사용)
+const replay = await BR.page.evaluate(async () => {
+  const W = window.SimpleWebAuthnBrowser;
+  const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
+    .then(async (r) => ({ status: r.status, data: await r.json() }));
+  const o = (await post('/api/reauth/options')).data;
+  const response = await W.startAuthentication({ optionsJSON: o });
+  const first = await post('/api/reauth/verify', { response });
+  const second = await post('/api/reauth/verify', { response });
+  return { first, second };
+});
+check('한 번 더 확인 응답을 다시 보내면 거절 (챌린지는 한 번만)', replay.first.status === 200 && replay.second.status === 400,
+  `1회 ${replay.first.status} · 같은 응답 2회 ${replay.second.status} ${short(replay.second.data)}`);
+const evs = (await req('B의 보안 기록', 'GET', '/api/activity', { sid: sidB, expect: 200 })).data.events;
+check('보안 기록에 한 번 더 확인 성공·실패와 연장이 남음', evs.some((e) => e.kind === 'reauth' && e.ok) && evs.some((e) => e.kind === 'reauth' && !e.ok && e.reason === 'wrong_account') && evs.some((e) => e.kind === 'extend_session'),
+  evs.filter((e) => /reauth|extend/.test(e.kind)).map((e) => `${e.kind}${e.ok ? '' : ' 실패(' + e.reason + ')'}`).join(' · '));
+
+md();
+md('### 지원 현황 보드');
+const sidA4 = await sidOf(ctxA);
+const appsA = (await req('A의 지원 카드', 'GET', '/api/private/applications', { sid: sidA4, expect: 200 })).data.applications;
+const appsB = (await req('B의 지원 카드', 'GET', '/api/private/applications', { sid: sidB, expect: 200 })).data.applications;
+check('두 계정의 지원 카드가 서로 다름', appsA.length > 0 && appsB.length > 0 && !appsA.some((a) => appsB.some((b) => b.id === a.id)),
+  `A ${appsA.map((a) => a.company).join(', ')} / B ${appsB.map((a) => a.company).join(', ')}`);
+await req('로그인 없이 지원 카드 목록 → 거절', 'GET', '/api/private/applications', { expect: 401 });
+await req('없는 단계로 추가 → 거절', 'POST', '/api/private/applications', { sid: sidB, body: { company: 'x', role: 'y', stage: 'hacked' }, expect: 400 });
+const madeApp = await req('B가 카드 추가 (본문에 A의 user_id 섞음, 회사 이름에 HTML)', 'POST', '/api/private/applications',
+  { sid: sidB, body: { company: '<img src=x onerror=alert(1)>가상랩', role: '보안 엔지니어', stage: 'interest', dueOn: '2027-01-15', focus: '가상 내용', user_id: 'A의-아이디' }, expect: 201 });
+const apId = madeApp.data.application.id;
+await req('A가 B의 카드 고치기 → 거절', 'PATCH', `/api/private/applications/${apId}`, { sid: sidA4, body: { stage: 'closed' }, expect: 403 });
+await req('A가 B의 카드 지우기 → 거절', 'DELETE', `/api/private/applications/${apId}`, { sid: sidA4, expect: 403 });
+const aAppsAfter = (await req('A의 카드 수 그대로', 'GET', '/api/private/applications', { sid: sidA4, expect: 200 })).data.applications;
+check('지원 카드도 주인은 세션으로만 정하고, 남의 카드는 고치거나 지울 수 없음', aAppsAfter.length === appsA.length, `A ${appsA.length} → ${aAppsAfter.length}장`);
+await BR.page.goto(`${BASE}/private`);
+await BR.page.locator('.app-card', { hasText: '가상랩' }).waitFor();
+const imgs = await BR.page.evaluate(() => document.querySelectorAll('.board img').length);
+check('카드의 HTML도 글자로만 보임 (XSS 방지)', imgs === 0, `만들어진 img 태그 ${imgs}개`);
+await BR.page.locator('.app-card', { hasText: '가상랩' }).locator('[data-act=move-app]').click();
+await BR.page.locator('.app-card[data-stage=applied]', { hasText: '가상랩' }).waitFor();
+await shot(BR.page, '14-지원현황-보드');
+check('화면에서 화살표로 단계를 옮기면 서버에도 저장됨', true, '관심 → 지원함 · screens/14-지원현황-보드.png');
+// 기기 폭마다 배치가 바뀌는지: 휴대폰·태블릿·노트북 폭으로 찍어서 가로 넘침이 없는지 본다
+for (const [w, h, name] of [[375, 812, '휴대폰'], [768, 1024, '태블릿'], [1280, 900, '노트북']]) {
+  await BR.page.setViewportSize({ width: w, height: h });
+  await BR.page.waitForTimeout(200);
+  const over = await BR.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await shot(BR.page, `16-폭-${w}-${name}`);
+  check(`${name} 폭(${w}px)에서 화면이 가로로 넘치지 않음`, over <= 0, `넘친 폭 ${over}px · screens/16-폭-${w}-${name}.png`);
+}
+await req('B가 자기 카드 지우기', 'DELETE', `/api/private/applications/${apId}`, { sid: sidB, expect: 200 });
+
+md();
+md('### 자리 비움 자동 잠금');
+// 서버: 마지막 요청 뒤 15분이 지난 세션은 거절하고 지운다
+const ctxI = await browser.newContext();
+{
+  const { credentials: c } = await lastB.cdp.send('WebAuthn.getCredentials', { authenticatorId: lastB.authenticatorId });
+  const p = await newPage(ctxI, 'B-오래-비운-기기');
+  await p.cdp.send('WebAuthn.addCredential', { authenticatorId: p.authenticatorId, credential: c[0] });
+  await p.page.goto(`${BASE}/private`);
+  await loginInPage(p);
+  lastB = p;
+}
+const sidIdle = await sidOf(ctxI);
+await req('방금 연 기기 세션 → 성공', 'GET', '/api/private/items', { sid: sidIdle, expect: 200 });
+d1(`UPDATE sessions SET last_seen_at = ${Date.now() - 16 * 60 * 1000} WHERE id_hash = '${hashOf(sidIdle)}'`);
+await req('16분 동안 요청이 없던 세션 → 거절', 'GET', '/api/private/items', { sid: sidIdle, expect: 401 });
+const idleRow = d1(`SELECT COUNT(*) AS n FROM sessions WHERE id_hash = '${hashOf(sidIdle)}'`)[0].n;
+check('자리 비움(15분)이 지난 세션은 서버가 거절하고 지움', idleRow === 0, `남은 세션 행 ${idleRow}개`);
+
+// 화면: 시계를 앞으로 돌려 10분 동안 아무것도 안 한 상황을 만든다
+{
+  const { credentials: c } = await lastB.cdp.send('WebAuthn.getCredentials', { authenticatorId: lastB.authenticatorId });
+  const ctxL = await browser.newContext();
+  const L = await newPage(ctxL, 'B-자리비움-화면');
+  await L.cdp.send('WebAuthn.addCredential', { authenticatorId: L.authenticatorId, credential: c[0] });
+  await L.page.goto(`${BASE}/private`);
+  await loginInPage(L);
+  lastB = L;
+  const sidL = await sidOf(ctxL);
+  await L.page.clock.install();
+  await L.page.goto(`${BASE}/private`);
+  await L.page.getByText('님의 비공개 영역').waitFor();
+  await L.page.clock.fastForward('09:05');
+  await L.page.locator('#idle-warn:not([hidden])').waitFor();
+  await shot(L.page, '15-자리비움-경고');
+  await L.page.clock.fastForward('01:00');
+  await L.page.getByText('자동으로 잠갔어요').waitFor();
+  await L.page.waitForTimeout(500);
+  await req('자동으로 잠긴 화면의 세션 쿠키 → 거절 (서버 세션도 끝남)', 'GET', '/api/private/items', { sid: sidL, expect: 401 });
+  check('화면: 10분 동안 아무것도 안 하면 1분 전에 경고하고, 잠그면서 서버 세션도 끝냄', true, 'screens/15-자리비움-경고.png');
+  await ctxL.close();
+}
+md();
+
 // ── 보안 헤더 ─────────────────────────────────────────────
 md('## 모든 페이지 보안 헤더 (CSP·HSTS·권한)');
 for (const p of ['/', '/resume', '/private']) {
@@ -503,11 +664,15 @@ md('## ⑤ 보안 보강: 요청 크기·횟수 제한');
 await req('16KB가 넘는 본문 → 거절', 'POST', '/api/login/verify', { raw: JSON.stringify({ response: 'x'.repeat(20000) }), expect: 413 });
 await req('다른 사이트(Origin)에서 보낸 요청 → 거절', 'POST', '/api/login/options', { origin: 'https://evil.example', expect: 403 });
 let hit = null;
-for (let i = 1; i <= 120 && !hit; i++) {
-  const r = await fetch(BASE + '/api/login/options', { method: 'POST', headers: { Origin: BASE } });
-  if (r.status === 429) hit = { i, retry: r.headers.get('Retry-After'), body: await r.text() };
+// 1분 단위로 세므로, 하나씩 보내다 분이 바뀌면 둘로 나뉘어 세어진다. 20개씩 한꺼번에 보내 몇 초 안에 끝낸다
+for (let batch = 0, sent = 0; batch < 8 && !hit; batch++) {
+  const rs = await Promise.all(Array.from({ length: 20 }, () => fetch(BASE + '/api/login/options', { method: 'POST', headers: { Origin: BASE } })));
+  for (const r of rs) {
+    sent++;
+    if (r.status === 429 && !hit) hit = { i: sent, retry: r.headers.get('Retry-After'), body: await r.text() };
+  }
 }
-check('로그인 없이 인증 요청을 계속 보내면 429로 막힘', !!hit, hit ? `이번 1분 안에 ${hit.i}번째 연속 요청에서 429 · Retry-After=${hit.retry}초 · ${hit.body}` : '120번까지 막히지 않음');
+check('로그인 없이 인증 요청을 계속 보내면 429로 막힘', !!hit, hit ? `이번 1분 안에 ${hit.i}번째 연속 요청에서 429 · Retry-After=${hit.retry}초 · ${hit.body}` : '160번까지 막히지 않음');
 md();
 
 // ── ⑥ 실제 주소 (읽기 전용) ───────────────────────────────

@@ -41,6 +41,7 @@
   /* 1. 잠금 화면: 로그인 전에는 비공개 항목의 제목조차 없음 */
   function renderLocked(opts) {
     opts = opts || {};
+    stopTimers();
     var signup = api.registrationOpen()
       ? '<p>처음이신가요? <button class="link-btn" type="button" data-act="signup">이 기기에 패스키 만들기</button></p>' : '';
     app.innerHTML = gateCard('~/kim-suhyun/private',
@@ -140,10 +141,11 @@
   /* 5. 로그인 후: 비공개 항목 + 패스키 관리 */
   var lastAdded = null;
   async function renderUnlocked(user) {
-    var items, keys, sess, events;
+    var items, keys, sess, events, info, board;
     try {
-      var r = await Promise.all([api.items(), api.passkeys(), api.sessions(), api.activity()]);
-      items = r[0]; keys = r[1]; sess = r[2]; events = r[3].events;
+      var r = await Promise.all([api.items(), api.passkeys(), api.sessions(), api.activity(), api.session(), api.apps()]);
+      items = r[0]; keys = r[1]; sess = r[2]; events = r[3].events; info = r[4]; board = r[5];
+      if (!info) throw new Error('no_session');
       var failedSince = r[3].failedSinceLastLogin, lastLoginAt = r[3].lastLoginAt;
     }
     catch (e) { return renderLocked({ notice: '세션이 끝났어요. 다시 패스키로 열어 주세요.' }); }
@@ -173,20 +175,26 @@
 
     app.innerHTML =
       '<div class="session-bar"><div class="who"><span class="avatar" aria-hidden="true">' + esc(user.name.slice(0, 1)) + '</span>' +
-      '<div><strong>' + esc(user.name) + '</strong> 님의 비공개 영역<small>패스키로 인증됨 · 세션은 2시간 뒤 끝나요</small></div></div>' +
-      '<button class="btn btn-ghost" type="button" data-act="logout">로그아웃</button></div>' +
+      '<div><strong>' + esc(user.name) + '</strong> 님의 비공개 영역' +
+      '<small>패스키로 인증됨 · 세션 남은 시간 <b class="ttl" id="ttl">-</b> · <span id="stepup"></span></small></div></div>' +
+      '<div class="bar-actions"><button class="btn btn-ghost btn-mini" type="button" data-act="extend" title="한 번 더 확인 뒤 지금부터 2시간으로 늘려요 (처음 연 때부터 최대 8시간)">시간 연장</button>' +
+      '<button class="btn btn-ghost" type="button" data-act="logout">로그아웃</button></div></div>' +
+      '<div class="note warn idle-warn" id="idle-warn" role="status" hidden>' + ICON.alert + '<span>아무 동작이 없어 <b id="idle-left">60</b>초 뒤 자동으로 잠겨요. 화면을 누르거나 키를 누르면 계속 열려 있어요.</span></div>' +
       (failedSince ? '<div class="note warn alert-failed" role="alert">' + ICON.alert + '<span><strong>' +
         (lastLoginAt ? '지난번 로그인(' + esc(when(lastLoginAt)) + ') 이후' : '최근') + ' 실패한 로그인 시도가 ' + failedSince + '번 있었어요.</strong> ' +
         '모두 거절돼서 비공개 내용은 열리지 않았어요. 아래 "최근 보안 기록"에서 어떤 기기였는지 확인해 보세요.</span></div>' : '') +
       '<p class="fake-banner">' + ICON.info.replace('<svg', '<svg width="16" height="16"') + '이 영역의 내용은 과제용으로 직접 만든 가상의 내용이에요.</p>' +
       '<div class="layout">' +
       '<section aria-labelledby="items-title"><p class="kicker">// PRIVATE ITEMS · ' + items.length + '건</p><div class="items-head"><h2 id="items-title">비공개 항목</h2><button class="btn btn-ghost btn-mini" type="button" data-act="new-item">+ 메모 쓰기</button></div><div class="items">' + itemHtml + '</div></section>' +
-      '<aside class="window keys" aria-labelledby="keys-title"><div class="titlebar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span aria-hidden="true">~/passkeys</span></div>' +
+      '<div class="side"><aside class="window keys" aria-labelledby="keys-title"><div class="titlebar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span aria-hidden="true">~/passkeys</span></div>' +
       '<div class="body"><div><p class="kicker">// PASSKEYS · ' + keys.length + '개</p><h2 id="keys-title">내 패스키</h2></div>' +
       '<ul class="key-list">' + keyHtml + '</ul>' +
       (only ? '<div class="note warn">' + ICON.alert + '<span>패스키가 하나뿐이에요. 이 패스키를 잃으면 다시 들어올 방법이 없으니, 다른 기기나 보안 키로 하나 더 등록해 두세요.</span></div>' : '') +
-      '<button class="btn btn-ghost" type="button" data-act="add">+ 패스키 추가</button></div></aside></div>' +
-      renderPanels(sess, events);
+      '<button class="btn btn-ghost" type="button" data-act="add">+ 패스키 추가</button></div></aside>' +
+      sessionsPanel(sess) + '</div></div>' +
+      renderBoard(board) +
+      activityPanel(events);
+    startTimers(info);
   }
 
   /* 업그레이드: 로그인된 기기 + 최근 보안 기록 */
@@ -196,16 +204,19 @@
   var EVENT_TEXT = {
     login: '로그인', register: '계정 만들기', add_passkey: '패스키 추가', delete_passkey: '패스키 삭제',
     rename_passkey: '패스키 이름 바꾸기', logout: '로그아웃', end_session: '기기 로그아웃',
-    add_item: '메모 쓰기', edit_item: '메모 고치기', delete_item: '메모 지우기'
+    add_item: '메모 쓰기', edit_item: '메모 고치기', delete_item: '메모 지우기',
+    reauth: '한 번 더 확인', extend_session: '세션 연장',
+    add_app: '지원 카드 추가', edit_app: '지원 카드 고치기', delete_app: '지원 카드 지우기'
   };
   var REASON_TEXT = {
-    verification_failed: '서명이 맞지 않아 거절', challenge_not_found: '챌린지 재사용·만료로 거절'
+    verification_failed: '서명이 맞지 않아 거절', challenge_not_found: '챌린지 재사용·만료로 거절',
+    wrong_account: '다른 계정의 패스키라 거절'
   };
   function windowPanel(path, kicker, title, inner, headExtra) {
     return '<section class="window panel"><div class="titlebar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span aria-hidden="true">' + path + '</span></div>' +
       '<div class="body"><div class="panel-head"><div><p class="kicker">' + kicker + '</p><h2>' + title + '</h2></div>' + (headExtra || '') + '</div>' + inner + '</div></section>';
   }
-  function renderPanels(sess, events) {
+  function sessionsPanel(sess) {
     var others = sess.filter(function (s) { return !s.current; }).length;
     var sessHtml = '<ul class="row-list">' + sess.map(function (s) {
       return '<li class="row-item"><span class="ic" aria-hidden="true">' + ICON.device + '</span><div>' +
@@ -215,18 +226,22 @@
         '</li>';
     }).join('') + '</ul>' +
       (others ? '' : '<p class="muted" style="font-size:.8rem">다른 기기에서 로그인된 세션은 없어요.</p>');
-    var evHtml = events.length ? '<ul class="row-list">' + events.map(function (e) {
+    return windowPanel('~/sessions', '// SESSIONS · ' + sess.length + '개', '로그인된 기기', sessHtml,
+      others ? '<button class="btn btn-ghost btn-mini" type="button" data-act="revoke-others">다른 기기 모두 로그아웃</button>' : '');
+  }
+  var SHOW_EVENTS = 10;
+  function activityPanel(events) {
+    var evHtml = events.length ? '<ul class="row-list events">' + events.map(function (e, i) {
       var title = (EVENT_TEXT[e.kind] || e.kind) + (e.ok ? '' : ' 실패');
-      return '<li class="row-item"><span class="ic ' + (e.ok ? 'ok' : 'bad') + '" aria-hidden="true">' + (e.ok ? ICON.check : ICON.x) + '</span><div>' +
+      return '<li class="row-item' + (i >= SHOW_EVENTS ? ' extra' : '') + '"><span class="ic ' + (e.ok ? 'ok' : 'bad') + '" aria-hidden="true">' + (e.ok ? ICON.check : ICON.x) + '</span><div>' +
         '<div class="t">' + esc(title) + (e.label ? ' · ' + esc(e.label) : '') + '</div>' +
         '<div class="s">' + (e.ok ? '' : esc(REASON_TEXT[e.reason] || e.reason || '') + ' · ') + esc(e.device || '') + ' · ' + esc(when(e.at)) + '</div></div><span></span></li>';
     }).join('') + '</ul>' : '<p class="muted" style="font-size:.8rem">아직 기록이 없어요.</p>';
-    return '<div class="layout2">' +
-      windowPanel('~/sessions', '// SESSIONS · ' + sess.length + '개', '로그인된 기기', sessHtml,
-        others ? '<button class="btn btn-ghost btn-mini" type="button" data-act="revoke-others">다른 기기 모두 로그아웃</button>' : '') +
-      windowPanel('~/activity', '// ACTIVITY · 최근 ' + events.length + '건', '최근 보안 기록', evHtml +
-        '<p class="muted" style="font-size:.74rem">IP 주소는 남기지 않고, 브라우저·OS 이름만 기록해요.</p>') +
-      '</div>';
+    var more = events.length > SHOW_EVENTS
+      ? '<button class="btn btn-ghost btn-mini" type="button" data-act="more-events" aria-expanded="false">' + (events.length - SHOW_EVENTS) + '건 더 보기</button>' : '';
+    return windowPanel('~/activity', '// ACTIVITY · 최근 ' + events.length + '건', '최근 보안 기록', evHtml +
+      '<p class="muted" style="font-size:.74rem;margin-top:8px">IP 주소는 남기지 않고, 브라우저·OS 이름만 기록해요.</p>', more)
+      .replace('class="window panel"', 'class="window panel activity-panel"');
   }
 
   /* 비공개 메모 쓰기·고치기·지우기 */
@@ -268,7 +283,7 @@
       if (d.returnValue !== 'ok') return;
       var user = await api.session();
       try { await api.deleteItem(id); toast('메모를 지웠어요'); renderUnlocked(user); }
-      catch (e) { toast('지우지 못했어요.'); }
+      catch (e) { toast(why(e, '지우지 못했어요.')); }
     });
   }
 
@@ -296,7 +311,7 @@
         if (id === '*') { var r = await api.revokeOthers(); toast('다른 기기 ' + r.ended + '곳을 로그아웃했어요'); }
         else { await api.endSession(id); toast('그 기기를 로그아웃했어요'); }
         renderUnlocked(user);
-      } catch (e) { toast('로그아웃하지 못했어요.'); }
+      } catch (e) { toast(why(e, '로그아웃하지 못했어요.')); }
     });
   }
 
@@ -326,7 +341,7 @@
         renderUnlocked(user).then(function () {
           toast(e.code === 'cancelled' ? '패스키 추가를 취소했어요. 저장된 것은 없어요.'
             : e.code === 'already_registered' ? '이 인증기에는 이미 이 계정의 패스키가 있어요. 다른 인증기로 시도해 주세요.'
-            : '패스키를 추가하지 못했어요.');
+            : why(e, '패스키를 추가하지 못했어요.'));
         });
       }
     });
@@ -350,8 +365,143 @@
           dialog('<div><p class="kicker">// LAST PASSKEY</p><h2>마지막 패스키는 지울 수 없어요</h2></div>' +
             '<p class="muted" style="font-size:.9rem">지우면 이 계정에 다시 들어올 방법이 없어요. 다른 패스키를 먼저 추가한 뒤에 지워 주세요.</p>' +
             '<form method="dialog" class="actions"><button class="btn btn-primary" value="ok">알겠어요</button></form>');
-        } else toast('지우지 못했어요.');
+        } else toast(why(e, '지우지 못했어요.'));
       }
+    });
+  }
+
+  /* ── 업그레이드 4 ─────────────────────────────────────────── */
+
+  /* 한 번 더 확인: 서버가 요구하면 passkey.js 가 지문·얼굴 확인을 띄운다. 그 앞뒤로 안내만 한다 */
+  var stepUpUntil = 0;
+  api.hooks.beforeReauth = function () { toast('중요한 작업이라 지문·얼굴로 한 번 더 확인할게요'); };
+  api.hooks.afterReauth = function () { stepUpUntil = Date.now() + 5 * 60 * 1000; tick(); };
+  function why(e, fallback) {
+    if (e && e.code === 'cancelled') return '한 번 더 확인을 취소해서 아무것도 바꾸지 않았어요.';
+    if (e && e.code === 'wrong_account') return '다른 계정의 패스키예요. 이 계정의 패스키로 확인해 주세요.';
+    return fallback;
+  }
+
+  /* 남은 시간 + 자리 비움 자동 잠금 (서버도 15분 동안 요청이 없으면 세션을 끝낸다) */
+  var IDLE_LOCK_MS = 10 * 60 * 1000, IDLE_WARN_MS = 60 * 1000;
+  var timer = null, expiresAt = 0, lastActive = Date.now();
+  function markActive() { lastActive = Date.now(); }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (t) { document.addEventListener(t, markActive, { passive: true }); });
+  function fmt(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
+  }
+  function startTimers(info) {
+    expiresAt = info.expiresAt; stepUpUntil = info.stepUpUntil || 0; lastActive = Date.now();
+    clearInterval(timer); timer = setInterval(tick, 1000); tick();
+  }
+  function stopTimers() { clearInterval(timer); timer = null; }
+  function tick() {
+    var ttl = document.getElementById('ttl'); if (!ttl) return;
+    var t = Date.now();
+    if (t >= expiresAt) return lock('세션 시간(2시간)이 끝나 잠갔어요. 다시 패스키로 열어 주세요.');
+    var idle = t - lastActive;
+    if (idle >= IDLE_LOCK_MS) return lock('10분 동안 아무 동작이 없어 자동으로 잠갔어요. 서버의 세션도 끝냈어요.');
+    ttl.textContent = fmt(expiresAt - t);
+    ttl.classList.toggle('low', expiresAt - t < 10 * 60 * 1000);
+    var su = document.getElementById('stepup');
+    su.textContent = t < stepUpUntil ? '중요한 작업 바로 가능 ' + fmt(stepUpUntil - t) : '중요한 작업은 한 번 더 확인';
+    su.className = t < stepUpUntil ? 'stepup on' : 'stepup';
+    var warn = document.getElementById('idle-warn');
+    var left = IDLE_LOCK_MS - idle;
+    warn.hidden = left > IDLE_WARN_MS;
+    if (!warn.hidden) document.getElementById('idle-left').textContent = Math.ceil(left / 1000);
+  }
+  function lock(notice) {
+    stopTimers();
+    document.querySelectorAll('dialog[open]').forEach(function (d) { d.close(); });
+    api.logout().catch(function () {}).then(function () { renderLocked({ notice: notice }); });
+  }
+  async function doExtend() {
+    try {
+      var r = await api.extend();
+      expiresAt = Date.now() + (r.sessionExpiresAt - Date.now());
+      toast('세션을 연장했어요. 남은 시간 ' + fmt(r.sessionExpiresAt - Date.now())); tick();
+    } catch (e) { toast(why(e, '연장하지 못했어요.')); }
+  }
+
+  /* 지원 현황 보드: 회사별로 단계와 "이력서에서 앞세울 점"을 관리한다 (내용은 가상) */
+  var STAGE_TEXT = { interest: '관심', applied: '지원함', interview: '면접', offer: '합격', closed: '마감' };
+  var STAGE_ORDER = ['interest', 'applied', 'interview', 'offer', 'closed'];
+  var currentApps = [];
+  function dday(d) {
+    if (!d) return '';
+    var diff = Math.round((new Date(d + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000);
+    return diff === 0 ? 'D-DAY' : diff > 0 ? 'D-' + diff : '지남';
+  }
+  function renderBoard(b) {
+    currentApps = b.applications;
+    var flow = '<ol class="stage-flow">' + STAGE_ORDER.map(function (st) {
+      var n = currentApps.filter(function (a) { return a.stage === st; }).length;
+      return '<li class="st-' + st + (n ? ' has' : '') + '"><span>' + STAGE_TEXT[st] + '</span><b>' + n + '</b></li>';
+    }).join('') + '</ol>';
+    var sorted = currentApps.slice().sort(function (x, y) {
+      return STAGE_ORDER.indexOf(x.stage) - STAGE_ORDER.indexOf(y.stage) || String(x.dueOn || '9').localeCompare(String(y.dueOn || '9'));
+    });
+    var cards = sorted.map(function (a) {
+        var i = STAGE_ORDER.indexOf(a.stage);
+        var dd = dday(a.dueOn);
+        return '<li class="app-card" data-stage="' + a.stage + '"><span class="stage-badge st-' + a.stage + '">' + STAGE_TEXT[a.stage] + '</span><div class="t">' + esc(a.company) + '</div><div class="r">' + esc(a.role) + '</div>' +
+          (a.dueOn ? '<div class="due' + (dd === '지남' ? ' past' : '') + '">다음 일정 ' + esc(a.dueOn) + ' · ' + dd + '</div>' : '') +
+          (a.focus ? '<p class="focus"><span>이력서에서 앞세울 점</span>' + esc(a.focus) + '</p>' : '') +
+          '<div class="app-actions">' +
+          (i > 0 ? '<button class="btn btn-ghost btn-mini" type="button" data-act="move-app" data-id="' + esc(a.id) + '" data-stage="' + STAGE_ORDER[i - 1] + '" aria-label="' + esc(a.company) + ' 카드를 ' + STAGE_TEXT[STAGE_ORDER[i - 1]] + '(으)로">←</button>' : '') +
+          (i < STAGE_ORDER.length - 1 ? '<button class="btn btn-ghost btn-mini" type="button" data-act="move-app" data-id="' + esc(a.id) + '" data-stage="' + STAGE_ORDER[i + 1] + '" aria-label="' + esc(a.company) + ' 카드를 ' + STAGE_TEXT[STAGE_ORDER[i + 1]] + '(으)로">→</button>' : '') +
+          '<button class="btn btn-ghost btn-mini" type="button" data-act="edit-app" data-id="' + esc(a.id) + '">고치기</button>' +
+          '<button class="btn btn-danger" type="button" data-act="delete-app" data-id="' + esc(a.id) + '" data-name="' + esc(a.company) + '">지우기</button></div></li>';
+    }).join('');
+    return windowPanel('~/applications', '// APPLICATIONS · ' + currentApps.length + '곳', '지원 현황 보드',
+      '<p class="muted" style="font-size:.8rem;margin:0 0 10px">회사마다 이력서에서 무엇을 앞세울지 적어 두는 곳이에요. 회사·직무는 모두 가상이에요.</p>' +
+      flow + (cards ? '<ul class="board">' + cards + '</ul>' : '<div class="note">' + ICON.info + '<span>아직 지원 카드가 없어요. "+ 지원 추가"로 시작해 보세요.</span></div>'),
+      '<button class="btn btn-ghost btn-mini" type="button" data-act="new-app">+ 지원 추가</button>').replace('class="window panel"', 'class="window panel board-panel"');
+  }
+  function editApp(a) {
+    var opts = STAGE_ORDER.map(function (st) { return '<option value="' + st + '"' + (a && a.stage === st ? ' selected' : '') + '>' + STAGE_TEXT[st] + '</option>'; }).join('');
+    var d = dialog('<div><p class="kicker">// ' + (a ? 'EDIT' : 'NEW') + ' APPLICATION</p><h2>' + (a ? '지원 카드 고치기' : '지원 추가') + '</h2></div>' +
+      '<form method="dialog" class="field item-form">' +
+      '<label for="ap-company">회사</label><input id="ap-company" maxlength="40" required autocomplete="off">' +
+      '<label for="ap-role">직무</label><input id="ap-role" maxlength="40" required autocomplete="off">' +
+      '<label for="ap-stage">단계</label><select id="ap-stage">' + opts + '</select>' +
+      '<label for="ap-due">다음 일정 (선택)</label><input id="ap-due" type="date">' +
+      '<label for="ap-focus">이력서에서 앞세울 점 (선택)</label><input id="ap-focus" maxlength="120" autocomplete="off" placeholder="예: 로그 분석 실습, 패스키 인증 구현">' +
+      '<span class="hint">과제용이라 실제 회사·지원 내역은 쓰지 마세요.</span>' +
+      '<div class="actions" style="margin-top:12px"><button class="btn btn-primary" value="ok">저장</button><button class="btn btn-ghost" value="cancel" formnovalidate>취소</button></div></form>');
+    d.querySelector('#ap-company').value = a ? a.company : '';
+    d.querySelector('#ap-role').value = a ? a.role : '';
+    d.querySelector('#ap-due').value = a && a.dueOn ? a.dueOn : '';
+    d.querySelector('#ap-focus').value = a && a.focus ? a.focus : '';
+    d.addEventListener('close', async function () {
+      if (d.returnValue !== 'ok') return;
+      var p = { company: d.querySelector('#ap-company').value.trim(), role: d.querySelector('#ap-role').value.trim(),
+        stage: d.querySelector('#ap-stage').value, dueOn: d.querySelector('#ap-due').value || null, focus: d.querySelector('#ap-focus').value.trim() };
+      var user = await api.session();
+      try {
+        if (a) await api.updateApp(a.id, p); else await api.createApp(p);
+        toast(a ? '지원 카드를 고쳤어요' : '지원 카드를 추가했어요'); renderUnlocked(user);
+      } catch (e) { toast(e.code === 'too_many_applications' ? '지원 카드는 30개까지예요.' : '저장하지 못했어요.'); }
+    });
+  }
+  async function moveApp(id, stage) {
+    try {
+      await api.updateApp(id, { stage: stage });
+      var user = await api.session(); await renderUnlocked(user);
+      say('단계를 ' + STAGE_TEXT[stage] + '(으)로 옮겼어요');
+    } catch (e) { toast('옮기지 못했어요.'); }
+  }
+  function askDeleteApp(id, name) {
+    var d = dialog('<div><p class="kicker">// DELETE APPLICATION</p><h2>지원 카드를 지울까요?</h2></div>' +
+      '<p class="muted" style="font-size:.9rem"><strong>' + esc(name) + '</strong> 카드를 지우면 되돌릴 수 없어요.</p>' +
+      '<form method="dialog" class="actions"><button class="btn btn-danger" style="padding:11px 20px;font-size:.95rem" value="ok">지우기</button><button class="btn btn-ghost" value="cancel">취소</button></form>');
+    d.addEventListener('close', async function () {
+      if (d.returnValue !== 'ok') return;
+      var user = await api.session();
+      try { await api.deleteApp(id); toast('지원 카드를 지웠어요'); renderUnlocked(user); }
+      catch (e) { toast('지우지 못했어요.'); }
     });
   }
 
@@ -392,6 +542,17 @@
     else if (act === 'delete-item') askDeleteItem(b.dataset.id, b.dataset.name);
     else if (act === 'end-session') askEndSession(b.dataset.id, b.dataset.name);
     else if (act === 'revoke-others') askEndSession('*', '다른 모든 기기');
+    else if (act === 'extend') doExtend();
+    else if (act === 'more-events') {
+      var open = b.getAttribute('aria-expanded') !== 'true';
+      app.querySelector('.events').classList.toggle('all', open);
+      b.setAttribute('aria-expanded', String(open));
+      b.textContent = open ? '접기' : (app.querySelectorAll('.events .extra').length + '건 더 보기');
+    }
+    else if (act === 'new-app') editApp(null);
+    else if (act === 'edit-app') editApp(currentApps.filter(function (x) { return x.id === b.dataset.id; })[0]);
+    else if (act === 'move-app') moveApp(b.dataset.id, b.dataset.stage);
+    else if (act === 'delete-app') askDeleteApp(b.dataset.id, b.dataset.name);
   });
   app.addEventListener('submit', function (ev) {
     var f = ev.target.closest('[data-form="signup"]'); if (!f) return;

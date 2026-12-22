@@ -11,6 +11,7 @@ export type Env = {
 export type SessionUser = {
   id: string; displayName: string; sessionExpiresAt: number; idHash: string;
   credentialId: string | null; lastSeenAt: number | null;
+  createdAt: number; verifiedAt: number | null; // 세션을 연 시각, 마지막으로 지문·얼굴 확인을 한 시각
 };
 
 export type AppEnv = { Bindings: Env; Variables: { user: SessionUser } };

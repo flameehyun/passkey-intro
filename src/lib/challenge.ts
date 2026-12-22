@@ -6,7 +6,7 @@ export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 export type ChallengeRow = {
   challenge: string;
-  type: 'register' | 'login';
+  type: 'register' | 'login' | 'reauth';
   user_id: string | null;
   new_user_id: string | null;
   webauthn_user_id: string | null;

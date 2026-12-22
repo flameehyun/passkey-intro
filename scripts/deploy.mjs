@@ -89,6 +89,7 @@ if (cmd === 'deploy') {
 } else if (cmd === 'seed') {
   ensureLogin();
   run(`d1 execute ${DB_NAME} --env ${ENV} --remote --file seed/items.sql`, { input: 'y\n' });
+  run(`d1 execute ${DB_NAME} --env ${ENV} --remote --file seed/applications.sql`, { input: 'y\n' });
   console.log('✔ 가상 비공개 항목을 넣었어요 (표시 이름이 "본인"(또는 "주인"), "테스터"인 계정에)');
 } else if (cmd === 'close') {
   ensureLogin();
