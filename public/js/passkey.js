@@ -11,6 +11,32 @@
   var W = window.SimpleWebAuthnBrowser;
   var config = { registrationOpen: false };
 
+  /*
+   * 기기에 남은 패스키 정리 (WebAuthn Signal API).
+   * 서버에서 패스키를 지워도 휴대폰·노트북의 비밀번호 관리자에는 남아 있어서, 다음에 또 고르게 된다.
+   * 지원하는 브라우저(Chrome 132+ 등)에서는 "이 사이트에서 이 패스키는 이제 없다"고 알려 기기에서도 정리하게 한다.
+   * 지원하지 않는 브라우저에서는 아무 일도 하지 않는다 (기능은 그대로 동작).
+   */
+  var PKC = window.PublicKeyCredential;
+  var signal = {
+    supported: !!(PKC && PKC.signalAllAcceptedCredentials),
+    unknown: function (credentialId) {
+      if (!PKC || !PKC.signalUnknownCredential || !config.rpId) return false;
+      PKC.signalUnknownCredential({ rpId: config.rpId, credentialId: credentialId }).catch(function () {});
+      return true;
+    },
+    accepted: function (device, ids) {
+      if (!PKC || !config.rpId || !device || !device.userHandle) return false;
+      if (PKC.signalAllAcceptedCredentials) {
+        PKC.signalAllAcceptedCredentials({ rpId: config.rpId, userId: device.userHandle, allAcceptedCredentialIds: ids }).catch(function () {});
+      }
+      if (PKC.signalCurrentUserDetails) {
+        PKC.signalCurrentUserDetails({ rpId: config.rpId, userId: device.userHandle, name: device.name, displayName: device.name }).catch(function () {});
+      }
+      return !!PKC.signalAllAcceptedCredentials;
+    }
+  };
+
   function err(code, cause) { var e = new Error(code); e.code = code; e.cause = cause; return e; }
 
   async function call(method, url, body) {
@@ -71,7 +97,13 @@
       try { response = await W.startAuthentication({ optionsJSON: optionsJSON }); }
       catch (e) { throw authenticatorError(e); }
       onStep && onStep('verify');
-      var d = await call('POST', '/api/login/verify', { response: response });
+      var d;
+      try { d = await call('POST', '/api/login/verify', { response: response }); }
+      catch (e) {
+        // 서버에 없는 패스키(지운 패스키)로 로그인하려 했으면, 기기에도 지우라고 알린다
+        if (e.code === 'unknown_credential') e.deviceCleaned = signal.unknown(response.id);
+        throw e;
+      }
       return { id: d.user.id, name: d.user.displayName };
     },
 
@@ -84,6 +116,8 @@
 
     passkeys: async function () {
       var d = await call('GET', '/api/passkeys');
+      // 목록을 받을 때마다 기기에 "이 계정의 패스키는 이것들뿐"이라고 맞춰 둔다 (지운 것·바꾼 이름 반영)
+      signal.accepted(d.device, d.passkeys.map(function (k) { return k.id; }));
       return d.passkeys.map(function (k) {
         return {
           id: k.id, name: k.label, where: k.where,
@@ -106,6 +140,7 @@
     sessions: async function () { return (await call('GET', '/api/sessions')).sessions; },
     endSession: function (id) { return call('DELETE', '/api/sessions/' + encodeURIComponent(id)); },
     revokeOthers: function () { return call('POST', '/api/sessions/revoke-others'); },
-    activity: async function () { return (await call('GET', '/api/activity')).events; }
+    activity: function () { return call('GET', '/api/activity'); },
+    signalSupported: function () { return signal.supported; }
   };
 })();

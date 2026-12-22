@@ -32,8 +32,12 @@ passkeys.get('/', async (c) => {
     )
     .bind(me.id)
     .all<{ id: string; label: string; aaguid: string | null; device_type: string | null; backed_up: number; created_at: string; last_used_at: string | null }>();
+  // 기기(비밀번호 관리자)에 "이 계정의 패스키는 이것들뿐"이라고 알릴 때 쓰는 값 (Signal API).
+  // userHandle 은 가입 때 만든 무작위 ID라 개인정보가 아니고, 로그인한 본인에게만 준다.
+  const u = await c.env.DB.prepare('SELECT webauthn_user_id FROM users WHERE id = ?').bind(me.id).first<{ webauthn_user_id: string }>();
   return c.json({
     count: rows.results.length,
+    device: { userHandle: u?.webauthn_user_id, name: me.displayName },
     passkeys: rows.results.map((r) => ({
       id: r.id,
       label: r.label,

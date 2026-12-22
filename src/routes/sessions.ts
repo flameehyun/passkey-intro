@@ -69,7 +69,19 @@ sessions.get('/activity', requireSession, async (c) => {
     .prepare('SELECT kind, ok, reason, label, device, at FROM auth_events WHERE user_id = ? ORDER BY id DESC LIMIT 20')
     .bind(me.id)
     .all<{ kind: string; ok: number; reason: string | null; label: string | null; device: string | null; at: number }>();
-  return c.json({ events: rows.results.map((r) => ({ ...r, ok: !!r.ok })) });
+  // 바로 전 로그인(지금 로그인의 한 번 앞) 이후에 거절된 로그인 시도 수
+  const prev = await c.env.DB
+    .prepare(`SELECT at FROM auth_events WHERE user_id = ? AND ok = 1 AND kind IN ('login', 'register')
+              ORDER BY id DESC LIMIT 1 OFFSET 1`)
+    .bind(me.id).first<{ at: number }>();
+  const failed = await c.env.DB
+    .prepare(`SELECT COUNT(*) AS n FROM auth_events WHERE user_id = ? AND ok = 0 AND kind = 'login' AND at > ?`)
+    .bind(me.id, prev?.at ?? 0).first<{ n: number }>();
+  return c.json({
+    events: rows.results.map((r) => ({ ...r, ok: !!r.ok })),
+    failedSinceLastLogin: failed?.n ?? 0,
+    lastLoginAt: prev?.at ?? null,
+  });
 });
 
 export default sessions;

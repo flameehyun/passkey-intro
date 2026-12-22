@@ -363,10 +363,85 @@ const evB = (await req('B의 최근 보안 기록', 'GET', '/api/activity', { si
 check('보안 기록도 계정끼리 섞이지 않음', !evB.some((e) => /노트북|휴대폰 Google/.test(e.label || '')), `B 기록 ${evB.length}건 중 A의 패스키 이름 0건`);
 await req('로그인 없이 보안 기록 요청 → 거절', 'GET', '/api/activity', { expect: 401 });
 await req('로그인 없이 기기 목록 요청 → 거절', 'GET', '/api/sessions', { expect: 401 });
+// 실패 시도 알림: A2 패스키로 서명을 바꾼 로그인 시도(거절) → 다시 정상 로그인 → 맨 위에 경고
+const forged2 = await A2.page.evaluate(async () => {
+  const W = window.SimpleWebAuthnBrowser;
+  const o = await fetch('/api/login/options', { method: 'POST' }).then((r) => r.json());
+  const response = await W.startAuthentication({ optionsJSON: o });
+  const s = response.response.signature;
+  response.response.signature = s.slice(0, -2) + (s.endsWith('AA') ? 'BB' : 'AA');
+  return (await fetch('/api/login/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ response }) })).status;
+});
+await loginInPage(A2);
+const act = (await req('다시 로그인한 뒤 보안 기록', 'GET', '/api/activity', { sid: await sidOf(ctxA), expect: 200 })).data;
+check('지난번 로그인 이후 실패한 시도 수를 알려줌', forged2 === 400 && act.failedSinceLastLogin >= 1, `서명 위조 시도 ${forged2} → failedSinceLastLogin=${act.failedSinceLastLogin}`);
+
+// 기기에 남은 패스키 정리 (Signal API): 브라우저가 실제로 기기에 알리는지 기록한다
+const SPY = () => {
+  window.__signals = [];
+  const P = window.PublicKeyCredential;
+  if (!P) return;
+  for (const k of ['signalUnknownCredential', 'signalAllAcceptedCredentials', 'signalCurrentUserDetails']) {
+    const orig = P[k];
+    window.__signals.native = window.__signals.native || {};
+    window.__signals.native[k] = typeof orig === 'function';
+    P[k] = function (o) { window.__signals.push({ k, o }); return orig ? orig.call(P, o).catch(() => {}) : Promise.resolve(); };
+  }
+};
+await ctxA.addInitScript(SPY);
 await A2.page.goto(`${BASE}/private`);
-await A2.page.getByText('최근 보안 기록').waitFor();
+await A2.page.getByRole('heading', { name: '최근 보안 기록' }).waitFor();
+await A2.page.locator('.alert-failed').waitFor();
+const sigA = await A2.page.evaluate(() => ({ calls: window.__signals, native: window.__signals.native }));
+const acc = sigA.calls.find((x) => x.k === 'signalAllAcceptedCredentials');
+const det = sigA.calls.find((x) => x.k === 'signalCurrentUserDetails');
+check('패스키 목록을 열면 기기에 "이 계정의 패스키는 이것뿐"이라고 알림 (Signal API)',
+  !!acc && acc.o.allAcceptedCredentialIds.length === 1 && acc.o.allAcceptedCredentialIds[0] === key2.id && !acc.o.allAcceptedCredentialIds.includes(key1.id) && det?.o.name === '주인',
+  `signalAllAcceptedCredentials → 남은 패스키 ${acc?.o.allAcceptedCredentialIds.length}개(지운 노트북 패스키 빠짐), signalCurrentUserDetails name=${det?.o.name} · 이 브라우저 기본 지원: ${JSON.stringify(sigA.native)}`);
+
+// 지운 패스키(노트북)만 가진 브라우저에서 화면으로 로그인 → 거절 + 기기에도 지우라고 알림
+const { credentials: delCreds } = await A1.cdp.send('WebAuthn.getCredentials', { authenticatorId: A1.authenticatorId });
+const ctxD = await browser.newContext();
+await ctxD.addInitScript(SPY);
+const D = await newPage(ctxD, 'A-지운패스키만');
+await D.cdp.send('WebAuthn.addCredential', { authenticatorId: D.authenticatorId, credential: delCreds[0] });
+await D.page.goto(`${BASE}/private`);
+await D.page.getByRole('button', { name: /패스키로 열기/ }).click();
+await D.page.getByRole('heading', { name: '등록되지 않은 패스키예요' }).waitFor();
+const unk = (await D.page.evaluate(() => window.__signals)).find((x) => x.k === 'signalUnknownCredential');
+await shot(D.page, '10-지운패스키-기기에도-알림');
+check('지운 패스키로 로그인하면 거절하고, 기기에도 이 패스키는 없다고 알림 (Signal API)', unk?.o.credentialId === key1.id,
+  `signalUnknownCredential({ credentialId: ${(unk?.o.credentialId || '').slice(0, 10)}… }) = 지운 노트북 패스키 · screens/10-지운패스키-기기에도-알림.png`);
+await ctxD.close();
 await shot(A2.page, '09-기기목록-보안기록');
 check('비공개 화면에 로그인된 기기·최근 보안 기록이 보임', true, 'screens/09-기기목록-보안기록.png');
+md();
+
+// ── 보안 헤더 ─────────────────────────────────────────────
+md('## 모든 페이지 보안 헤더 (CSP·HSTS·권한)');
+for (const p of ['/', '/resume', '/private']) {
+  const r = await fetch(BASE + p);
+  const csp = r.headers.get('content-security-policy') || '';
+  const scriptSrc = (csp.match(/script-src ([^;]*)/) || [])[1] || '';
+  const ok = scriptSrc.trim() === "'self'" && /frame-ancestors 'none'/.test(csp) && !!r.headers.get('permissions-policy') && !!r.headers.get('strict-transport-security');
+  check(`${p}: 같은 사이트 스크립트만 실행, 끼워 넣기 금지, HSTS, 권한 제한`, ok,
+    `script-src ${scriptSrc} · HSTS ${r.headers.get('strict-transport-security')} · Permissions-Policy ${(r.headers.get('permissions-policy') || '').slice(0, 40)}…`);
+}
+{
+  const ctxH = await browser.newContext();
+  const pg = await ctxH.newPage();
+  const violations = [];
+  pg.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text().slice(0, 120)); });
+  await pg.goto(`${BASE}/`);
+  await pg.locator('[data-page="2"]').first().click();
+  const page2 = await pg.locator('#page-2').isVisible();
+  await pg.goto(`${BASE}/resume`);
+  await pg.goto(`${BASE}/private`);
+  await pg.getByRole('button', { name: /패스키로 열기/ }).waitFor();
+  check('공개 페이지·이력서·비공개 화면이 CSP 아래에서 그대로 동작하고 위반 0건', page2 && violations.length === 0,
+    `자기소개서 넘기기 동작=${page2} · CSP 위반 ${violations.length}건${violations.length ? ': ' + violations.join(' / ') : ''}`);
+  await ctxH.close();
+}
 md();
 
 // ── ⑤ 보안 보강 ───────────────────────────────────────────

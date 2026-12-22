@@ -102,13 +102,14 @@
     'rate_limited': ['warn', '요청이 너무 많아요', '짧은 시간에 인증 요청이 많이 들어왔어요. 1분 뒤 다시 시도해 주세요.'],
     'unknown_credential': ['bad', '등록되지 않은 패스키예요', '지웠거나 이 사이트에 등록하지 않은 패스키예요. 비공개 내용은 열리지 않았어요.']
   };
-  function renderResult(code, kind) {
+  function renderResult(code, kind, extra) {
     var r = RESULT[code + ':' + kind] || RESULT[code] || RESULT['verification_failed:login'];
     var icon = r[0] === 'bad' ? ICON.x : ICON.alert;
     app.innerHTML = gateCard('~/kim-suhyun/private',
       '<span class="lock-icon ' + r[0] + '" aria-hidden="true">' + icon + '</span>' +
       '<div><p class="kicker">// ' + esc(code.toUpperCase()) + '</p><h1>' + esc(r[1]) + '</h1></div>' +
       '<p>' + esc(r[2]) + '</p>' +
+      (extra ? '<p class="muted" style="font-size:.85rem">' + esc(extra) + '</p>' : '') +
       '<div class="actions">' +
       (code === 'unsupported' ? '' : '<button class="btn btn-primary" type="button" data-act="' + (kind === 'signup' ? 'signup' : 'login') + '">다시 시도</button>') +
       '<button class="btn btn-ghost" type="button" data-act="locked">처음으로</button></div>');
@@ -122,7 +123,8 @@
     var items, keys, sess, events;
     try {
       var r = await Promise.all([api.items(), api.passkeys(), api.sessions(), api.activity()]);
-      items = r[0]; keys = r[1]; sess = r[2]; events = r[3];
+      items = r[0]; keys = r[1]; sess = r[2]; events = r[3].events;
+      var failedSince = r[3].failedSinceLastLogin, lastLoginAt = r[3].lastLoginAt;
     }
     catch (e) { return renderLocked({ notice: '세션이 끝났어요. 다시 패스키로 열어 주세요.' }); }
 
@@ -150,6 +152,9 @@
       '<div class="session-bar"><div class="who"><span class="avatar" aria-hidden="true">' + esc(user.name.slice(0, 1)) + '</span>' +
       '<div><strong>' + esc(user.name) + '</strong> 님의 비공개 영역<small>패스키로 인증됨 · 세션은 2시간 뒤 끝나요</small></div></div>' +
       '<button class="btn btn-ghost" type="button" data-act="logout">로그아웃</button></div>' +
+      (failedSince ? '<div class="note warn alert-failed" role="alert">' + ICON.alert + '<span><strong>' +
+        (lastLoginAt ? '지난번 로그인(' + esc(when(lastLoginAt)) + ') 이후' : '최근') + ' 실패한 로그인 시도가 ' + failedSince + '번 있었어요.</strong> ' +
+        '모두 거절돼서 비공개 내용은 열리지 않았어요. 아래 "최근 보안 기록"에서 어떤 기기였는지 확인해 보세요.</span></div>' : '') +
       '<p class="fake-banner">' + ICON.info.replace('<svg', '<svg width="16" height="16"') + '이 영역의 내용은 과제용으로 직접 만든 가상의 내용이에요.</p>' +
       '<div class="layout">' +
       '<section aria-labelledby="items-title"><p class="kicker">// PRIVATE ITEMS · ' + items.length + '건</p><h2 id="items-title" style="margin-bottom:10px">비공개 항목</h2><div class="items">' + itemHtml + '</div></section>' +
@@ -262,12 +267,17 @@
 
   function askDelete(id, name) {
     var d = dialog('<div><p class="kicker">// DELETE PASSKEY</p><h2>패스키를 지울까요?</h2></div>' +
-      '<p class="muted" style="font-size:.9rem"><strong>' + esc(name) + '</strong> 패스키를 지우면, 이 패스키로는 더 이상 들어올 수 없어요. 기기에 남은 패스키는 기기 설정에서 따로 지워 주세요.</p>' +
+      '<p class="muted" style="font-size:.9rem"><strong>' + esc(name) + '</strong> 패스키를 지우면, 이 패스키로는 더 이상 들어올 수 없어요. ' +
+      (api.signalSupported() ? '이 브라우저가 지원하면 기기의 비밀번호 관리자에도 정리하라고 알려요. 다른 기기에 남은 패스키는 그 기기 설정에서 지워 주세요.' : '기기에 남은 패스키는 기기 설정에서 따로 지워 주세요.') + '</p>' +
       '<form method="dialog" class="actions"><button class="btn btn-danger" style="padding:11px 20px;font-size:.95rem" value="ok">지우기</button><button class="btn btn-ghost" value="cancel">취소</button></form>');
     d.addEventListener('close', async function () {
       if (d.returnValue !== 'ok') return;
       var user = await api.session();
-      try { await api.deletePasskey(id); toast('패스키를 지웠어요'); renderUnlocked(user); }
+      try {
+        await api.deletePasskey(id);
+        toast(api.signalSupported() ? '패스키를 지웠어요. 이 브라우저의 비밀번호 관리자에도 알렸어요' : '패스키를 지웠어요');
+        renderUnlocked(user);
+      }
       catch (e) {
         if (e.code === 'last_passkey') {
           dialog('<div><p class="kicker">// LAST PASSKEY</p><h2>마지막 패스키는 지울 수 없어요</h2></div>' +
@@ -285,7 +295,9 @@
       var user = await api.login(function (s) { renderPending('login', s); });
       say(user.name + ' 님으로 열었어요');
       renderUnlocked(user);
-    } catch (e) { renderResult(e.code, 'login'); }
+    } catch (e) {
+      renderResult(e.code, 'login', e.deviceCleaned ? '이 브라우저의 비밀번호 관리자에도 이 패스키는 이제 없다고 알렸어요. 지원하는 기기라면 다음부터 목록에 나오지 않아요.' : '');
+    }
   }
 
   async function doSignup(form) {

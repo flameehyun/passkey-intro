@@ -39,7 +39,7 @@ app.use('/api/register/*', rateLimitAuth);
 app.use('/api/login/*', rateLimitAuth);
 
 // 화면이 처음에 읽는 설정값 (가입을 받는지)
-app.get('/api/config', (c) => c.json({ registrationOpen: c.env.REGISTRATION_OPEN === 'true' }));
+app.get('/api/config', (c) => c.json({ registrationOpen: c.env.REGISTRATION_OPEN === 'true', rpId: c.env.RP_ID }));
 
 app.route('/api/register', register);
 app.route('/api/login', login);

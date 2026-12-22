@@ -205,7 +205,9 @@ dialog .body { padding: 20px 22px 22px; display: grid; gap: 12px; }
 .design-panel button { font: inherit; font-size: .72rem; font-weight: 700; border: 1px solid #f59e0b; background: #fff; color: #451a03; border-radius: 6px; padding: 2px 7px; cursor: pointer; }
 .design-panel button[aria-pressed="true"] { background: #f59e0b; color: #fff; }
 
-/* 업그레이드: 로그인된 기기, 최근 보안 기록 */
+/* 업그레이드: 실패 시도 알림, 로그인된 기기, 최근 보안 기록 */
+.alert-failed { margin-bottom: 12px; font-size: .86rem; }
+.alert-failed strong { color: var(--warn); }
 .layout2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; align-items: start; }
 .panel .body { padding: 16px 18px 18px; display: grid; gap: 12px; }
 .panel h2 { font-size: 1rem; }

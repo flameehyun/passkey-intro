@@ -21,9 +21,9 @@ jobs:
       BROWSER: chrome            # GitHub 러너에 미리 깔린 Google Chrome 사용
       EVIDENCE_OUT: evidence/ci  # 저장소에 들어 있는 기록과 섞이지 않게
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -51,7 +51,7 @@ jobs:
 
       - name: 검증 기록 올리기
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: evidence-ci
           path: |
